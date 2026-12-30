@@ -429,11 +429,6 @@ function joinDuel(o){sheet('<h2>도전장이 왔어요</h2><p>'+esc(o.name)+'님
 function openLink(){const h=location.hash;if(h.length<2)return;const b=h.match(INV),o=/^#duel-/.test(h)?decode(h):null;history.replaceState(null,'',location.pathname);
   if(!b&&!o)return;if(G?.mode==='live')return;if(G){saveCur();G=null;show('home')}if(b)joinLive(b[1]);else joinDuel(o)}
 addEventListener('hashchange',openLink);
-/* 홈 화면에 추가 */
-let inst=null;const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;$('bInst').hidden=app;
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e});addEventListener('appinstalled',()=>{$('bInst').hidden=true});
-$('bInst').onclick=async()=>{if(inst){inst.prompt();inst=null;return}const ios=/iPhone|iPad|Mac/.test(navigator.userAgent);
-  sheet('<h2>폰에 앱으로 추가하기</h2><ol style="padding-left:22px;margin:10px 0 4px;line-height:1.8">'+(ios?'<li>이 페이지를 <b>Safari</b>로 열어요. 카카오톡 안에서 열렸다면 메뉴에서 다른 브라우저로 열기를 눌러요.</li><li><b>공유 버튼</b>(네모에 위쪽 화살표)을 눌러요. 안 보이면 ⋯ 안에 있어요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li>':'<li>이 페이지를 <b>Chrome</b>으로 열어요.</li><li>오른쪽 위 <b>⋮ 메뉴</b>를 눌러요.</li><li><b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 눌러요.</li>')+'</ol><p>설치 파일을 받지 않아요. 연락처, 사진, 위치 같은 권한도 쓰지 않아요.</p>'+closeBtn);bindClose()};
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 function openHist(){
