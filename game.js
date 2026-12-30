@@ -327,8 +327,29 @@ addEventListener('keydown',e=>{
 
 /* ───────── 1:1 실시간 대결: 서로의 상태를 presence로 주고받음 ───────── */
 const LIMIT=180;
-const Live={room:null,ready:null,st:null,off:null,tick:0,
+const Live={room:null,lob:null,ready:null,st:null,off:null,tick:0,
   async open(sec){this.leave();const tk=this.tk={};const r=await JBNet.room(sec);if(this.tk!==tk){r.close();return null}this.room=r;r.onPeers(()=>this.peers());r.onUp(v=>this.up?.(v));return r},
+  /* 바로 상대 찾기: 모두가 아는 대기실에서 한 명에게 신청하고, 상대가 받으면 둘만의 새 방으로 옮긴다 */
+  async find(){
+    this.leave();const tk=this.tk={},L=await JBNet.room('jogakbo-lobby-1',60);if(this.tk!==tk){L.close();return}
+    this.lob=L;const my=L.peers().find(p=>p.sameTab).peer,sent=new Map(),skip=new Map(),t0=Date.now();let q={},at=0,think=0,lock=false;
+    const say=()=>L.presence({q:{...q,z:document.hidden}}).catch(()=>{});
+    const note=()=>{if(!lock)msg(!L.connected()?'연결하는 중이에요…':Date.now()-t0<15000?'상대를 찾는 중이에요…':'아직 기다리는 사람이 없어요. 이 화면을 켜 두면 누가 들어왔을 때 바로 시작해요.')};
+    const go=async(sec,role)=>{lock=true;msg('상대를 찾았어요! 곧 시작해요.');const r=await JBNet.room(sec);if(this.tk!==tk||this.lob!==L){r.close();return}
+      this.room=r;r.onPeers(()=>this.peers());this[role]();
+      this.st.find=setTimeout(()=>{if(this.room!==r||this.st?.ph!=='wait')return;this.st=null;this.room=null;r.close();lock=false;q={};think=0;say();note()},9000)};
+    const step=()=>{if(lock||this.lob!==L)return;note();if(document.hidden||!L.connected())return;const now=Date.now();
+      const all=L.peers().filter(p=>!p.sameTab&&p.presence.q&&typeof p.presence.q==='object').map(p=>({id:p.peer,...p.presence.q,id:p.peer}));
+      const yes=all.find(p=>p.ok===my&&p.sec&&p.sec===sent.get(p.id));if(yes){go(yes.sec,'host');return}
+      const ask=all.filter(p=>p.to===my&&!p.z&&/^[\w-]{20}$/.test(p.sec)).sort((a,b)=>a.id<b.id?-1:1)[0];
+      if(ask&&(!q.to||q.to===ask.id&&ask.id<my)){q={ok:ask.id,sec:ask.sec};say();go(ask.sec,'join');return}
+      if(q.to){const p=all.find(x=>x.id===q.to);if(!p||p.z||p.ok||p.to&&p.to!==my||now-at>4000){skip.set(q.to,now+5000);q={};think=0;say()}return}
+      const can=all.filter(p=>!p.to&&!p.ok&&!p.z&&!(skip.get(p.id)>now));if(!can.length){think=0;return}
+      if(!think){think=now+200+Math.random()*900;return}if(now<think)return;
+      const p=can[Math.random()*can.length|0],sec=JBNet.secret();sent.set(p.id,sec);q={to:p.id,sec};at=now;say()};
+    this.vis=()=>{if(!lock)say()};document.addEventListener('visibilitychange',this.vis);
+    L.onPeers(step);L.onUp(step);this.seek=setInterval(step,300);say();step()},
+  endFind(){clearInterval(this.seek);if(this.vis)document.removeEventListener('visibilitychange',this.vis);this.vis=null;this.lob?.close();this.lob=null},
   me(){return this.room?.peers().find(p=>p.sameTab)?.peer},
   host(){this.st={role:'h',g:'x',r:0,seed:0,to:null,ph:'wait'};this.send();this.peers()},
   join(){this.st={role:'g',g:'x',r:0,to:null,ph:'wait'};this.send();this.peers()},
@@ -347,7 +368,7 @@ const Live={room:null,ready:null,st:null,off:null,tick:0,
     if(s.role==='h'&&s.again&&m.again&&m.r===s.r){this.start(newSeed(),p);return}
     if(G&&G.mode==='live'&&G.opp&&m.r===s.r){const o=G.opp;o.name=String(m.n||'상대').slice(0,10);o.gone=false;o.score=Math.max(0,Math.min(9999999,Number(m.sc)||0));if(/^[0-5]{64}$/.test(m.b))o.b=m.b;o.over=m.over===true;if(o.over&&!o.chk){o.chk=1;const d=m.c?decode(m.c):null,z=d&&d.seed===G.S.seed&&d.v===RULE?d.score:0;if(z!==o.score){o.score=z;o.bad=true}o.fin=z}if(o.chk)o.score=o.fin;drawOpp();this.tryResult()}
     if(m.again&&!s.again&&G?.shown)msg('상대가 한 판 더 하고 싶어 해요.')},
-  start(seed,p,r){const s=this.st;clearTimeout(s.find);s.r=r??s.r+1;s.seed=seed;s.ph='go';s.again=false;clearInterval(this.tick);
+  start(seed,p,r){const s=this.st;clearTimeout(s.find);this.endFind();s.r=r??s.r+1;s.seed=seed;s.ph='go';s.again=false;clearInterval(this.tick);
     begin('live',seed,{name:String(p.presence.m.n||'상대').slice(0,10),score:0,b:'0'.repeat(64),over:false});this.send();
     const me=G;let n=3;busy=true;$('count').hidden=false;$('count').textContent=n;beep(440);
     this.tick=setInterval(()=>{if(G!==me){clearInterval(this.tick);return}
@@ -359,7 +380,7 @@ const Live={room:null,ready:null,st:null,off:null,tick:0,
     G.shown=true;const me=G;G.coin=reward(G.S,'live',G.S.score>G.opp.score);setTimeout(()=>{if(G===me)result(addRec(G.S,'live',{name:G.opp.name,score:G.opp.score}),0)},800)},
   lost(){const s=this.st;if(!s)return;if(G&&G.mode==='live'&&G.opp){G.opp.gone=true;drawOpp();if(G.shown){msg('상대가 나갔어요.');if($('rAgain'))$('rAgain').disabled=true}else this.tryResult()}else msg('연결이 끊겼어요. 다시 시도해 주세요.')},
   again(){const s=this.st;if(!s||G.opp.gone){msg('상대가 나갔어요.');return}s.again=true;msg('상대를 기다리는 중이에요.');this.send();this.peers()},
-  leave(){clearInterval(this.tick);$('count').hidden=true;if(this.st){clearTimeout(this.st.find);clearTimeout(this.st.goneT);this.st=null}this.tk=null;this.up=null;this.room?.close();this.room=null}
+  leave(){this.endFind();clearInterval(this.tick);$('count').hidden=true;if(this.st){clearTimeout(this.st.find);clearTimeout(this.st.goneT);this.st=null}this.tk=null;this.up=null;this.room?.close();this.room=null}
 };
 
 /* ───────── 모험 진행과 단계 지도 ───────── */
@@ -412,14 +433,18 @@ $('bBack').onclick=()=>{
   cancelDrag();saveCur();const a=G?.mode==='adv';G=null;if(a)openMap();else show('home')};
 const closeBtn='<button class="text" id="xClose" style="width:100%;margin-top:8px">닫기</button>';
 const bindClose=()=>$('xClose').onclick=()=>{Live.leave();closeSheet()};
+/* 숫자 코드도 초대 링크와 같은 방으로 이어진다 */
+const CODE='jogakbo-code--';
 const INV=/#?battle-([\w-]{20})(?![\w-])/;
 const upMsg=t=>{Live.up=v=>{if(Live.st?.ph==='wait')msg(v?t:'연결하는 중이에요…')};Live.up(Live.room.connected())};
 $('bLive').onclick=()=>{
-  sheet('<h2>1:1 초대 대결</h2><p>같은 조각을 받아 3분 동안 겨뤄요. 먼저 막혀도 점수가 높으면 이겨요.</p><div id="lv" class="stack"><button class="red" id="mk">초대 링크 만들기</button><form id="jf" style="display:flex;gap:10px"><input id="jc" autocomplete="off" placeholder="받은 초대 링크 붙여넣기" aria-label="받은 초대 링크"><button class="main" style="flex:none">들어가기</button></form></div><p id="msg" aria-live="polite"></p>'+closeBtn);bindClose();
-  $('mk').onclick=async()=>{const sec=JBNet.secret(),lv=$('lv');lv.innerHTML='<p style="margin:0">친구에게 초대 링크를 보내고 이 화면으로 돌아와 기다려 주세요. 친구가 들어오면 바로 시작해요.</p><button class="main" id="cg">초대 링크 보내기</button>';
-    $('cg').onclick=()=>send('조각보 1:1 대결 하자! 링크를 누르면 바로 시작해.',BASE+'#battle-'+sec);
+  sheet('<h2>1:1 대결</h2><p>같은 조각을 받아 3분 동안 겨뤄요. 먼저 막혀도 점수가 높으면 이겨요.</p><div id="lv" class="stack"><button class="red" id="fd">바로 상대 찾기</button><button id="mk">친구와 하기 · 초대 코드 만들기</button><form id="jf" style="display:flex;gap:10px"><input id="jc" inputmode="numeric" autocomplete="off" placeholder="받은 코드 6자리" aria-label="받은 초대 코드 6자리"><button class="main" style="flex:none">들어가기</button></form></div><p id="msg" aria-live="polite"></p>'+closeBtn);bindClose();
+  $('fd').onclick=()=>{$('lv').innerHTML='<p style="margin:0">같은 게임 링크로 들어온 사람 중에서 [바로 상대 찾기]를 누른 사람과 바로 시작해요.</p><button class="main" id="cg">친구에게 게임 링크 보내기</button>';
+    $('cg').onclick=()=>send('조각보 같이 하자! 링크를 열고 [1:1 대결]에서 [바로 상대 찾기]를 눌러 줘.',BASE);msg('연결하는 중이에요…');Live.find()};
+  $('mk').onclick=async()=>{const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1e6).padStart(6,'0'),sec=CODE+code,lv=$('lv');lv.innerHTML='<div class="big num" id="cd" aria-label="초대 코드">'+code+'</div><p style="margin:0">친구가 [1:1 대결]에서 이 코드를 넣거나 초대 링크를 누르면 바로 시작해요. 이 화면을 켜 두고 기다려 주세요.</p><button class="main" id="cg">초대 링크 보내기</button>';
+    $('cg').onclick=()=>send('조각보 1:1 대결 하자! 링크를 누르거나 초대 코드 '+code+'을 넣어 줘.',BASE+'#battle-'+sec);
     if(await Live.open(sec)){Live.host();upMsg('친구를 기다리는 중이에요…')}};
-  $('jf').onsubmit=e=>{e.preventDefault();const m=$('jc').value.match(INV);if(!m){msg('초대 링크를 찾지 못했어요. 받은 링크 전체를 붙여넣어 주세요.');return}joinLive(m[1])};
+  $('jf').onsubmit=e=>{e.preventDefault();const v=$('jc').value,m=v.match(INV),c=v.replace(/\s/g,'');if(!m&&!/^\d{6}$/.test(c)){msg('초대 코드 숫자 6자리를 넣어 주세요.');return}joinLive(m?m[1]:CODE+c)};
 };
 function joinLive(sec){
   sheet('<h2>대결 신청이 왔어요</h2><p>같은 조각을 받아 3분 동안 겨뤄요.</p><div class="stack"><input id="jn" maxlength="10" autocomplete="off" placeholder="내 닉네임" aria-label="내 닉네임"><button class="red" id="jg">대결 시작</button></div><p id="msg" aria-live="polite"></p>'+closeBtn);bindClose();$('jn').value=$('nick').value;

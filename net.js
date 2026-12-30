@@ -41,7 +41,7 @@
   }
 
   /* 게임이 쓰는 방: 내 상태를 알리고(presence) 상대 상태를 듣는다(onPeers) */
-  async function room(secret) {
+  async function room(secret, max = 8) {
     const topic = 'jogakbo/v1/' + hex(await sha('topic:' + secret)).slice(0, 40);
     const key = await crypto.subtle.importKey('raw', await sha('key:' + secret), 'AES-GCM', false, ['encrypt', 'decrypt']);
     const id = hex(crypto.getRandomValues(new Uint8Array(8))), P = new Map(), subs = [];
@@ -52,7 +52,7 @@
     const hear = async d => { if (d.length < 29 || d.length > 5000) return; let m;
       try { m = JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, key, d.slice(12)))) } catch (e) { return }
       if (!m || m.id === id || typeof m.id !== 'string' || !Number.isFinite(m.k) || !m.p || typeof m.p !== 'object' || dead) return;
-      const old = P.get(m.id); if (old && old.k >= m.k) return; if (!old && P.size > 8) return;
+      const old = P.get(m.id); if (old && old.k >= m.k) return; if (!old && P.size > max) return;
       if (m.bye) { if (old) { P.delete(m.id); fire() } return }
       P.set(m.id, { k: m.k, at: Date.now(), peer: m.id, sameTab: false, kind: 'viewer', presence: m.p }); if (!old) tell(); fire() };
     const links = HOSTS.map(u => link(u, topic, hear, () => { if (links && api.connected()) tell(); subsUp.forEach(f => f(api.connected())) })), subsUp = [];
