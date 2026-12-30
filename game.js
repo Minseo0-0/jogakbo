@@ -13,7 +13,7 @@ function deal(seed,k,v){const r=rng(seed^Math.imul(k+1,0x9E3779B1)),left=[...FAM
   else{let n=r()*WSUM;while((n-=SHAPES[i].w)>=0)i++}
   const col=1+Math.floor(r()*5);return{s:i,v:SHAPES[i].c.map(()=>{const q=r();return col+(q<.1?10:q<.2?20:0)})}})}
 /* v1: 판을 비우면 +300 (옛 기록용), v2: 판을 비우면 전체 점수 1.5배 */
-const newGame=(seed,v=4)=>({v,lv:1,goal:5,seed,k:0,tray:deal(seed,0,v),b:Array(64).fill(0),score:0,streak:0,btn:0,flw:0,lines:0,moves:[]});
+const newGame=(seed,v=4)=>({v,lv:1,goal:5,seed,k:0,tray:deal(seed,0,v),b:Array(64).fill(0),score:0,streak:0,btn:0,flw:0,lines:0,moves:[],fx:[]});
 /* ───────── 모험: 단계마다 판 모양과 모을 개수가 정해져 있음 ───────── */
 const LAST=30,PAT=['c0c0000000000303','0018187e7e181800','e7818100008181e7','183c7e1818180000','4444440000222222','00000000a5bd7e7e','80c0e0f000000000','667e7e3c18000000','00666600423c0000','a500a50000a500a5','0018244242241800','0042241818244200','00000000eebbdd77','81c37e5a7e3c0000','cc66330000cc6633'];
 /* 매주 월요일에 새 지도: 주 번호로 판 모양, 뒤집기, 색, 길이 바뀌고 모두에게 같은 지도가 나옴 */
@@ -24,10 +24,65 @@ function level(L,w=week()){
   return{need,b}}
 function advItems(S,t){const n=S.adv.need,one=!n[0]||!n[1],p=one?.24:.16;return t.map(o=>({s:o.s,v:o.v.map(v=>{const q=Math.random(),c=v%10;return c+(q<p&&n[0]?10:q>1-p&&n[1]?20:0)})}))}
 /* 되도록 셋 중 둘, 적어도 하나는 놓을 수 있게 */
-function advDeal(S){let t;S.k++;for(let i=0;i<30;i++){t=deal(Math.floor(Math.random()*2**32)|0,S.k,4);if(t.filter(p=>canFit(S.b,p)).length>(i<20?1:0))break}return advItems(S,t)}
+function advDeal(S){let t;S.k++;if(S.moves.length){const w=guide(S,Math.random);if(w)return advItems(S,dress(w,Math.random))}for(let i=0;i<30;i++){t=deal(Math.floor(Math.random()*2**32)|0,S.k,4);if(t.filter(p=>canFit(S.b,p)).length>(i<20?1:0))break}return advItems(S,t)}
 function advNew(L){const l=level(L),S=newGame(1,4);S.b=l.b;S.adv={L,w:week(),need:l.need,all:[...l.need],cont:false};S.tray=advDeal(S);return S}
 /* 이어하기: 작은 블록 3개 */
 function advSmall(S){const ok=[0,1,2,3,4].filter(i=>canFit(S.b,{s:i}));return advItems(S,[0,1,2].map(i=>{const k=i?ok[Math.floor(Math.random()*ok.length)]:ok[Math.min(1,ok.length-1)];return{s:k,v:SHAPES[k].c.map(()=>1+Math.floor(Math.random()*5))}}))}
+/* ───────── 판을 다 비우는 순서: 스택이 쌓이면, 잘 놓았을 때 판이 모두 비는 조각을 차례로 준다 ─────────
+   가로줄과 세로줄을 함께 지울 때는 마지막 조각이 모든 줄을 한꺼번에 완성해야 겹친 칸이 다시 비지 않는다.
+   그래서 마지막 조각을 먼저 정하고, 나머지 빈칸을 다른 조각으로 딱 맞게 채운다. 판은 줄마다 8비트 수로 다룬다 */
+const BITS=Array.from({length:256},(_,m)=>{let n=0;for(;m;m&=m-1)n++;return n}),RUN=[];
+for(let n=1;n<6;n++)for(let a=0;a+n<9;a++)RUN.push((1<<n)-1<<a);
+const MASK=SHAPES.map(s=>{const m=Array(s.h).fill(0);for(const[a,c]of s.c)m[a]|=1<<c;return m}),FST=SHAPES.map(s=>s.c[0][1]),FAMOF=SHAPES.map((_,i)=>FAM.findIndex(f=>i>=f[0]&&i<f[0]+f[1]));
+const rowsOf=b=>Array.from({length:8},(_,y)=>{let m=0;for(let x=0;x<8;x++)if(b[y*8+x])m|=1<<x;return m}),count=b=>b.reduce((n,v)=>n+(v?1:0),0);
+function drop(w,i,y,x){const t=[...w];MASK[i].forEach((m,a)=>t[y+a]|=m<<x);let C=255;for(const m of t)C&=m;return t.map(m=>m===255?0:m&~C)}
+/* 채워진 칸을 모두 덮으면서 한 번에 지울 수 있는 줄 고르기: [빈칸 수, 가로줄, 세로줄] */
+function covers(w){
+  const o=[],add=(R,C)=>{let n=0;for(let y=0;y<8;y++)n+=BITS[(R>>y&1?255:C)&~w[y]];o.push([n,R,C])};let R=0,A=0;w.forEach((m,y)=>{if(m)R|=1<<y;A|=m});if(!A)return[[0,0,0]];add(R,0);add(0,A);
+  for(const r of RUN){let C=0;for(let y=0;y<8;y++)if(!(r>>y&1))C|=w[y];if(!C)continue;const lo=31-Math.clz32(C&-C),hi=31-Math.clz32(C);C=(2<<hi)-(1<<lo);const a=BITS[r],c=BITS[C];if(a<4&&c<4||a===1&&c<6||c===1&&a<6)add(r,C)}
+  return o.sort((p,q)=>p[0]-q[0]||p[1]-q[1])}
+/* covers의 가장 작은 빈칸 수만 빠르게 */
+function toGo(w){let R=0,A=0,f=0;for(let y=0;y<8;y++){const m=w[y];if(m)R|=1<<y;A|=m;f+=BITS[m]}if(!A)return 0;let best=Math.min(BITS[R],BITS[A])*8-f;
+  for(const r of RUN){let C=0,g=0;for(let y=0;y<8;y++)if(!(r>>y&1))C|=w[y];if(!C)continue;C=(2<<31-Math.clz32(C))-(C&-C);const a=BITS[r],c=BITS[C];if(!(a<4&&c<4||a===1&&c<6||c===1&&a<6))continue;g=a*8+c*8-a*c-f;if(g<best)best=g}
+  return best}
+/* 빈칸을 left개 이하의 조각으로 딱 맞게 채우기 */
+function tile(need,left,r,job){
+  let y=0,rest=0;while(y<8&&!need[y])y++;if(y>7)return[];for(const m of need)rest+=BITS[m];if(!left||rest>left*6||job.n++>job.max)return null;
+  const x=31-Math.clz32(need[y]&-need[y]),opt=[];
+  for(let i=0;i<SHAPES.length;i++){const s=SHAPES[i],x0=x-FST[i];if(x0<0||x0+s.wd>8||y+s.h>8)continue;if(MASK[i].every((m,a)=>!(m<<x0&~need[y+a])))opt.push([(s.c.length>2?s.c.length:0)+r()*4-(s.c.length>5?2:0),i,x0])}
+  opt.sort((p,q)=>q[0]-p[0]);
+  for(const[,i,x0]of opt.slice(0,left>3?5:9)){const nx=[...need];MASK[i].forEach((m,a)=>nx[y+a]&=~(m<<x0));const t=tile(nx,left-1,r,job);if(t)return[[i,y,x0],...t]}
+  return null}
+/* n개 이하의 조각으로 판을 비우는 순서. 없으면 null */
+function planClear(w,n,r){const job={n:0,max:n>3?600:400};
+  for(const[c,R,C]of covers(w)){if(!c||c>n*5)continue;const need=w.map((m,y)=>(R>>y&1?255:C)&~m);
+    if(!R||!C){const t=tile(need,n,r,job);if(t)return t;continue}
+    const last=[];SHAPES.forEach((s,i)=>{for(let y=0;y+s.h<=8;y++)for(let x=0;x+s.wd<=8;x++){let rr=0,cc=0,ok=true;MASK[i].forEach((m,a)=>{if(m<<x&~need[y+a])ok=false;rr|=1<<y+a;cc|=m<<x});if(ok&&!(R&~rr)&&!(C&~cc))last.push([r(),i,y,x])}});
+    for(const[,i,y,x]of last.sort((p,q)=>p[0]-q[0]).slice(0,6)){const nx=[...need];MASK[i].forEach((m,a)=>nx[y+a]&=~(m<<x));const t=tile(nx,n-1,r,job);if(t)return[...t,[i,y,x]]}}
+  return null}
+/* 아직 비울 수 없는 판이면, 비우기에 가장 가까워지는 조각 셋 */
+function nearSet(w0,r){
+  let beam=[{w:w0,ids:[],n:0}];
+  for(let d=0;d<3;d++){const nx=new Map();for(const e of beam)for(const[,R,C]of covers(e.w).slice(0,3)){const no=e.w.map((m,y)=>(R>>y&1?0:255&~C)|m);for(let i=1;i<SHAPES.length;i++){if(e.ids.some(j=>FAMOF[j]===FAMOF[i]))continue;const s=SHAPES[i];for(let y=0;y+s.h<=8;y++)for(let x=0;x+s.wd<=8;x++){const M=MASK[i];let hit=0;for(let a=0;a<M.length;a++)hit|=M[a]<<x&no[y+a];if(hit)continue;
+        const w=drop(e.w,i,y,x),k=w.join();if(!nx.has(k))nx.set(k,{w,ids:[...e.ids,i],n:toGo(w)+r()})}}}
+    if(!nx.size)return null;beam=[...nx.values()].sort((p,q)=>p.n-q.n).slice(0,3)}
+  return beam[0].ids}
+/* 비우기 한 번에 최대 TRY묶음까지 이어 줌. 쉬는 간격은 줄 때마다 조금씩 늘어남 */
+const STACK=24,TRY=6,gapOf=n=>4+n*2;
+/* 이번 묶음에 줄 조각 셋. 비우기를 시작할 때가 아니면 null */
+function guide(S,r){
+  if(!S.go&&S.k-(S.last||0)>=gapOf(S.runs||0)&&count(S.b)>=STACK){S.go=TRY;S.runs=(S.runs||0)+1}
+  if(!S.go)return null;S.last=S.k;const w=rowsOf(S.b);if(w.every(m=>!m)){S.go=0;S.next=null;return null}
+  S.go--;const key=w.join();let p=S.next&&S.next[0]===key?S.next[1]:planClear(w,3,r)||planClear(w,6,r);S.next=null;let ids;
+  if(p){const now=p.slice(0,3),more=p.slice(3);let t=w;for(const[i,y,x]of now)t=drop(t,i,y,x);if(more.length)S.next=[t.join(),more];ids=now.map(q=>q[0]);while(ids.length<3)ids.push([0,1,2,3,4][Math.floor(r()*5)])}
+  else ids=nearSet(w,r);
+  if(!ids)return null;for(let i=2;i;i--){const j=Math.floor(r()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}return ids}
+const dress=(ids,r)=>ids.map(s=>{const col=1+Math.floor(r()*5);return{s,v:SHAPES[s].c.map(()=>{const q=r();return col+(q<.1?10:q<.2?20:0)})}});
+/* v5(혼자 하기): 판과 씨앗만으로 정해져서 기록을 다시 계산해도 같은 조각이 나옴
+   v6(v5 기록과의 대결): 상대가 받은 조각을 같은 차례에 그대로 받음 */
+function nextTray(S){const k=++S.k,r=rng(S.seed^Math.imul(k+3,0x85EBCA6B));let w=null;
+  if(S.v===6)w=S.fx.find(f=>f[0]===k)?.slice(1);else if(S.v===5){w=guide(S,r);if(w)S.fx.push([k,...w])}
+  return w?dress(w,r):deal(S.seed,k,S.v)}
 function fits(b,p,y,x){const s=SHAPES[p.s];return y>=0&&x>=0&&y+s.h<=8&&x+s.wd<=8&&s.c.every(([a,c])=>!b[(y+a)*8+x+c])}
 const canFit=(b,p)=>{for(let i=0;i<64;i++)if(fits(b,p,i>>3,i&7))return true;return false};
 const isOver=S=>!S.tray.some(p=>p&&canFit(S.b,p));
@@ -44,7 +99,7 @@ function place(S,slot,pos){
     all=S.b.every(v=>!v);if(all)gain=S.v===1?gain+300:Math.round((S.score+gain)*1.5)-S.score}
   else S.streak=0;
   S.score+=gain;S.tray[slot]=null;S.moves.push(slot*64+pos);
-  if(S.tray.every(t=>!t))S.tray=S.adv?advDeal(S):deal(S.seed,++S.k,S.v);
+  if(S.tray.every(t=>!t))S.tray=S.adv?advDeal(S):nextTray(S);
   return{gain,cells,lines:L.length,all,won};
 }
 /* 혼자 하기 이어하기: 막힌 순간에만 한 번. 수순에 255로 남겨서 기록을 다시 계산해도 같은 블록이 나옴 */
@@ -59,12 +114,13 @@ const cut=code=>{const p=code.split('.'),u=un64(p[3]),i=u.indexOf(255);if(i<0)re
 /* 기록 코드: JB+규칙 버전.닉네임.씨앗.수순 — 점수는 다시 계산하므로 고칠 수 없음 */
 const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
 const un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-const encode=(n,S)=>['JB'+S.v,b64(new TextEncoder().encode(n)),(S.seed>>>0).toString(36),b64(S.moves)].join('.');
+const encode=(n,S)=>['JB'+S.v,b64(new TextEncoder().encode(n)),(S.seed>>>0).toString(36),b64(S.moves),...(S.v===6?[b64(S.fx.flatMap(([k,...w])=>[k>>8,k&255,...w]))]:[])].join('.');
 function decode(text){try{
-  const m=String(text).match(/JB([1234])\.([\w-]*)\.([a-z0-9]+)\.([\w-]+)/);if(!m||m[4].length>9000)return null;
+  const m=String(text).match(/JB(6)\.([\w-]*)\.([a-z0-9]+)\.([\w-]+)\.([\w-]*)/)||String(text).match(/JB([1-5])\.([\w-]*)\.([a-z0-9]+)\.([\w-]+)/);if(!m||m[4].length>9000)return null;
   const S=newGame(parseInt(m[3],36)|0,+m[1]),track=[{score:0,b:'0'.repeat(64)}];
+  if(m[1]==='6'){const u=un64(m[5]);if(u.length%5||u.length>2000)return null;for(let i=0;i<u.length;i+=5){const w=[...u.slice(i+2,i+5)];if(w.some(s=>s>=SHAPES.length))return null;S.fx.push([u[i]<<8|u[i+1],...w])}}
   for(const v of un64(m[4])){if(!step(S,v))return null;track.push({score:S.score,b:mini(S.b)})}
-  return{name:(new TextDecoder().decode(un64(m[2]))||'이름 없음').slice(0,10),cont:!!S.cont,v:S.v,seed:S.seed,score:S.score,track,code:m[0]};
+  return{name:(new TextDecoder().decode(un64(m[2]))||'이름 없음').slice(0,10),cont:!!S.cont,v:S.v,fx:S.fx,seed:S.seed,score:S.score,track,code:m[0]};
 }catch(e){return null}}
 const mini=b=>b.map(v=>v%10).join('');
 if(location.protocol==='file:')window.JB={contSolo,step,cut, /* 개발 확인용: 배포된 게임에서는 열리지 않음 */level,advNew,advSmall,LAST,rkTop,SPR:()=>SPR,deal,SHAPES,newGame,place,isOver,encode,decode,fits,canFit};
@@ -135,8 +191,8 @@ $('bSnd').onclick=()=>{snd=!snd;store.set('snd',snd);sndUI()};sndUI();
 
 /* ───────── 기록 보관: 이 기기 + (가능하면) 계정 ───────── */
 let hdoc=null,hsave=Promise.resolve();
-/* 기록 점수는 수순을 다시 계산한 값과 같을 때만 인정 */
-const okMemo=new Map(),okRec=r=>{if(!r||typeof r.id!=='string'||typeof r.code!=='string'||!Number.isFinite(r.score)||!Number.isFinite(r.at))return false;let v=okMemo.get(r.code);if(v===undefined){v=decode(r.code)?.score;okMemo.set(r.code,v)}return v===r.score};
+/* 기록 점수는 수순을 다시 계산한 값과 같을 때만 인정. 한 번 확인한 기록은 지문을 남겨 다시 계산하지 않음 */
+const okMemo=new Map(),okRec=r=>{if(!r||typeof r.id!=='string'||typeof r.code!=='string'||!Number.isFinite(r.score)||!Number.isFinite(r.at))return false;const k=mark(r.code+':'+r.score);if(r.k===k)return true;let v=okMemo.get(r.code);if(v===undefined){v=decode(r.code)?.score;okMemo.set(r.code,v)}if(v!==r.score)return false;r.k=k;return true};
 const merge=(a,b)=>{const m=new Map();[...b,...a].filter(okRec).forEach(r=>m.set(r.id,r));return[...m.values()].sort((x,y)=>y.at-x.at).slice(0,40)};
 const pushHist=()=>{hist=merge(hist,store.get('hist',[]));store.set('hist',hist);if(hdoc){const l=JSON.parse(JSON.stringify(hist)),w=JSON.parse(JSON.stringify(rw));hsave=hsave.then(()=>hdoc.set({list:l,rw:w})).catch(()=>{})}};
 function addRec(S,mode,vs){if(!S.moves.length)return null;const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:Date.now(),mode,score:S.score,name:nick(),code:encode(nick(),S)};if(vs)r.vs=vs;const dup=hist.find(h=>h.code===r.code);if(dup&&mode==='solo')return dup;hist=merge([r],hist);pushHist();return r}
@@ -148,10 +204,10 @@ const best=()=>hist.reduce((a,r)=>Math.max(a,r.score),0);
 }catch(e){}})();
 
 /* ───────── 전체 순위: 한 사람당 최고 점수 하나. 점수는 수순을 다시 계산해 확인하고, 연습할 수 있는 기록 대결은 제외 ───────── */
-const RULE=4,rkCache=new Map();let pid=store.get('pid','');if(!/^[a-z0-9]{12,24}$/.test(pid)){pid=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>(x%36).toString(36)).join('');store.set('pid',pid)}
+const RULES=[4,5],rkCache=new Map();let pid=store.get('pid','');if(!/^[a-z0-9]{12,24}$/.test(pid)){pid=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>(x%36).toString(36)).join('');store.set('pid',pid)}
 function rkRead(e){
   if(!e||typeof e.p!=='string'||e.p.length>120||typeof e.c!=='string'||e.c.length>2600||!Number.isFinite(e.t))return null;
-  let d=rkCache.get(e.c);if(d===undefined){const o=decode(e.c);d=o&&o.code===e.c&&o.v===RULE&&!o.cont?{name:o.name,score:o.score}:null;if(rkCache.size>400)rkCache.clear();rkCache.set(e.c,d)}
+  let d=rkCache.get(e.c);if(d===undefined){const o=decode(e.c);d=o&&o.code===e.c&&RULES.includes(o.v)&&!o.cont?{name:o.name,score:o.score}:null;if(rkCache.size>400)rkCache.clear();rkCache.set(e.c,d)}
   return d&&{p:e.p,c:e.c,t:e.t,...d}}
 function rkTop(list){
   const P=new Map(),K=new Set();
@@ -229,8 +285,8 @@ function draw(){drawBoard();drawTray();drawInfo()}
 
 /* ───────── 게임 진행 ───────── */
 const MODE={adv:'모험',solo:'혼자 하기',ghost:'기록 대결',live:'1:1 대결'};
-function begin(mode,seed,opp,v=opp?.v){
-  G={mode,S:newGame(seed,v),opp:opp||null,done:false};sel=-1;busy=false;$('play').classList.remove('done');
+function begin(mode,seed,opp,v=mode==='solo'?5:opp?.v===5?6:opp?.v){
+  G={mode,S:newGame(seed,v),opp:opp||null,done:false};if(v===6)G.S.fx=opp.fx;sel=-1;busy=false;$('play').classList.remove('done');
   $('mode').textContent=MODE[mode];$('play').classList.toggle('adv',mode==='adv');closeSheet();show('play');shown.fill('');cells.forEach(e=>e.className='');draw();warm();
 }
 const saveCur=()=>{if(G?.mode==='adv'){store.set('advcur',G.done||!G.S.moves.length?null:{...G.S,moves:[1]});return}if(G&&G.mode!=='live')store.set('cur',G.done||!G.S.moves.length?null:snapCur())};
@@ -366,7 +422,7 @@ const Live={room:null,lob:null,ready:null,st:null,off:null,tick:0,
     clearTimeout(s.goneT);s.goneT=0;const m=p.presence.m;
     if(s.role==='g'&&m.ph==='go'&&m.r>s.r){this.start(m.seed|0,p,m.r);return}
     if(s.role==='h'&&s.again&&m.again&&m.r===s.r){this.start(newSeed(),p);return}
-    if(G&&G.mode==='live'&&G.opp&&m.r===s.r){const o=G.opp;o.name=String(m.n||'상대').slice(0,10);o.gone=false;o.score=Math.max(0,Math.min(9999999,Number(m.sc)||0));if(/^[0-5]{64}$/.test(m.b))o.b=m.b;o.over=m.over===true;if(o.over&&!o.chk){o.chk=1;const d=m.c?decode(m.c):null,z=d&&d.seed===G.S.seed&&d.v===RULE?d.score:0;if(z!==o.score){o.score=z;o.bad=true}o.fin=z}if(o.chk)o.score=o.fin;drawOpp();this.tryResult()}
+    if(G&&G.mode==='live'&&G.opp&&m.r===s.r){const o=G.opp;o.name=String(m.n||'상대').slice(0,10);o.gone=false;o.score=Math.max(0,Math.min(9999999,Number(m.sc)||0));if(/^[0-5]{64}$/.test(m.b))o.b=m.b;o.over=m.over===true;if(o.over&&!o.chk){o.chk=1;const d=m.c?decode(m.c):null,z=d&&d.seed===G.S.seed&&d.v===4?d.score:0;if(z!==o.score){o.score=z;o.bad=true}o.fin=z}if(o.chk)o.score=o.fin;drawOpp();this.tryResult()}
     if(m.again&&!s.again&&G?.shown)msg('상대가 한 판 더 하고 싶어 해요.')},
   start(seed,p,r){const s=this.st;clearTimeout(s.find);this.endFind();s.r=r??s.r+1;s.seed=seed;s.ph='go';s.again=false;clearInterval(this.tick);
     begin('live',seed,{name:String(p.presence.m.n||'상대').slice(0,10),score:0,b:'0'.repeat(64),over:false});this.send();

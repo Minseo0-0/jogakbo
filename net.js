@@ -70,7 +70,7 @@
   }
   /* 전체 순위: 중계 서버에 마지막 순위표 한 장을 남겨 두고, 다음 사람이 받아서 합친 뒤 다시 남긴다 */
   function board(mine, merge, ready, fail) {
-    const topic = 'jogakbo/v1/rank-r4-7c1e9ab2', left = new Map(); let ok = false, dead = false; const T = [];
+    const topic = 'jogakbo/v1/rank-r5-7c1e9ab2', left = new Map(); let ok = false, dead = false; const T = [];
     const push = i => { if (dead || (left.get(i) ?? 4) < 1) return; const l = mine(); if (!l.length) return; left.set(i, (left.get(i) ?? 4) - 1); had[i] = JSON.stringify(l); links[i].send(te.encode(had[i]), true) };
     const had = [], links = [];
     HOSTS.forEach((u, i) => { had[i] = ''; links[i] = link(u, topic, d => {
