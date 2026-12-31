@@ -603,28 +603,31 @@ function openHist(){
   $('card').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{shareRec(hist[b.dataset.s]);$('card').scrollTop=0});
 }
 $('bHist').onclick=openHist;
-const PVS={};
+const PVS={};let rwTab='rw';
 function openRw(keep){
   sync();  const top=$('card').scrollTop,d=today(),rdy=giftReady(),on=rw.gift.last===dayKey()||rw.gift.last===dayKey(-1),n=on?rw.gift.n%7:0,got=!rdy&&n===0?7:n;
   const btn=(k,use)=>{const have=!price(k)||rw.own.includes(k);return use?'<button disabled>쓰는 중</button>':have?`<button data-u="${k}">쓰기</button>`:`<button data-b="${k}" class="${coins()>=price(k)?'main':''}"><i class="coin"></i> ${price(k)}</button>`};
-  sheet(`<div class="bal"><h2>리워드</h2><div class="num"><i class="coin"></i> ${fmt(coins())}</div></div>
-  <h3>출석 선물</h3><div class="week">${GIFT.map((c,i)=>`<div class="${i<got?'got':rdy&&i===n?'now':''}">${i+1}일<b>${c}</b></div>`).join('')}</div>
+  const TAB={rw:'리워드',col:'색상',shp:'블록 모양'},body={};
+  body.rw=`<h3>출석 선물</h3><div class="week">${GIFT.map((c,i)=>`<div class="${i<got?'got':rdy&&i===n?'now':''}">${i+1}일<b>${c}</b></div>`).join('')}</div>
   <button class="main" id="gGet" style="width:100%;margin-top:10px"${rdy?'':' disabled'}>${rdy?'오늘 선물 받기':tOk?'내일 또 받을 수 있어요':'인터넷에 연결되면 받을 수 있어요'}</button>
   <h3>오늘의 미션</h3>${MIS.map(([k,t,m,c])=>`<div class="mis"><div>${t}<small>${Math.min(d[k],m)}/${m}</small></div><button data-m="${k}" class="${d[k]>=m&&!d.got.includes(k)?'main':''}"${d[k]>=m&&!d.got.includes(k)?'':' disabled'}>${d.got.includes(k)?'받았어요':'<i class="coin"></i> '+c}</button></div>`).join('')}
-  <p id="msg" aria-live="polite"></p>
-  <h3>색상</h3><p style="margin:0 0 10px">배경과 판, 버튼, 블록 색이 한꺼번에 바뀌어요.</p><div class="shop">${Object.entries(THEMES).map(([k,t])=>`<div><div class="pv" style="background:${t[2]}"><span style="background:${t[4]}"><span style="background:${t[5]};padding:3px;border-radius:5px" data-p="${rw.skin}" data-t="${k}"></span></span></div>${t[0]}${btn(k,rw.theme===k)}</div>`).join('')}</div>
-  <h3>블록 모양</h3><div class="shop">${Object.entries(SKINS).sort((a,b)=>a[1][1]-b[1][1]).map(([k,t])=>`<div><div class="pv" style="background:var(--frame)"><span data-p="${k}"></span></div>${t[0]}${btn(k,rw.skin===k)}</div>`).join('')}</div>
-  <p style="font-size:14px;margin-top:16px">코인은 줄 10개를 지울 때마다 열리는 보물상자에서 5개(하루 45개까지), 대결에서 이기면 5개(하루 3번까지)를 받아요. 모험은 단계마다 2개, 다섯 단계마다 7개, 30단계를 다 깨면 100개예요. 돈으로 살 수 없고, 꾸미기는 승부에 영향을 주지 않아요.</p>${closeBtn}`);
+  <p style="font-size:14px;margin-top:16px">코인은 줄 10개를 지울 때마다 열리는 보물상자에서 5개(하루 45개까지), 대결에서 이기면 5개(하루 3번까지)를 받아요. 모험은 단계마다 2개, 다섯 단계마다 7개, 30단계를 다 깨면 100개예요. 돈으로 살 수 없고, 꾸미기는 승부에 영향을 주지 않아요.</p>`;
+  body.col=`<p style="margin:4px 0 12px">배경과 판, 버튼, 블록 색이 한꺼번에 바뀌어요.</p><div class="shop">${Object.entries(THEMES).map(([k,t])=>`<div><div class="pv" style="background:${t[2]}"><span style="background:${t[4]}"><span style="background:${t[5]};padding:3px;border-radius:5px" data-p="${rw.skin}" data-t="${k}"></span></span></div>${t[0]}${btn(k,rw.theme===k)}</div>`).join('')}</div>`;
+  body.shp=`<div class="shop">${Object.entries(SKINS).sort((a,b)=>a[1][1]-b[1][1]).map(([k,t])=>`<div><div class="pv" style="background:var(--frame)"><span data-p="${k}"></span></div>${t[0]}${btn(k,rw.skin===k)}</div>`).join('')}</div>`;
+  sheet(`<div class="rwtop"><div class="bal"><h2>${TAB[rwTab]}</h2><div class="num"><i class="coin"></i> ${fmt(coins())}</div><button id="xClose" class="xb" aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="tabs" role="tablist">${Object.entries(TAB).map(([k,t])=>`<button role="tab" data-tab="${k}" aria-selected="${k===rwTab}">${t}</button>`).join('')}</div><p id="msg" aria-live="polite"></p></div>
+  <div role="tabpanel" aria-label="${TAB[rwTab]}">${body[rwTab]}</div>`);
   $('card').querySelectorAll('[data-p]').forEach(e=>{const k=e.dataset.p,th=e.dataset.t||rw.theme,m=THEMES[e.dataset.t],set=PVS[k+th]??=bake(k,{},true,th);e.append(pieceCanvas(m?{s:9,v:[1,2,3,4]}:{s:3,v:k==='food'||k==='zoo'?[1,2,3]:[1,2,4]},m?28:38,0,set))});
   if(keep)$('card').scrollTop=top;bindClose();const x=$('xClose').onclick;$('xClose').onclick=()=>{x();home()};
   const done=t=>{saveRw();home();openRw(true);msg(t)};
-  $('gGet').onclick=()=>{sync();if(!giftReady())return openRw(true);const c=GIFT[n];rw.gift={last:dayKey(),n:n+1};rw.earned+=c;beep(660,.12);beep(880,.2,.1);done('코인 '+c+'개를 받았어요!')};
+  $('card').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{rwTab=b.dataset.tab;openRw();$('card').querySelector('[data-tab="'+rwTab+'"]').focus({preventScroll:true})});
+  if($('gGet'))$('gGet').onclick=()=>{sync();if(!giftReady())return openRw(true);const c=GIFT[n];rw.gift={last:dayKey(),n:n+1};rw.earned+=c;beep(660,.12);beep(880,.2,.1);done('코인 '+c+'개를 받았어요!')};
   $('card').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{sync();const m=MIS.find(q=>q[0]===b.dataset.m),t=today();if(!tOk||t[m[0]]<m[2]||t.got.includes(m[0]))return openRw(true);t.got.push(m[0]);rw.earned+=m[3];beep(660,.12);beep(880,.2,.1);done('코인 '+m[3]+'개를 받았어요!')});
   const wear=k=>{if(THEMES[k]){rw.theme=k;applyTheme()}else rw.skin=k;bake(rw.skin);redraw()};
   $('card').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{wear(b.dataset.u);done('바꿨어요.')});
-  $('card').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{sync();const k=b.dataset.b,l=rw.own.includes(k)?0:price(k)-coins();if(l>0){msg('코인이 '+l+'개 더 필요해요.');$('msg').scrollIntoView({block:'center'});return}if(!rw.own.includes(k))rw.own.push(k);wear(k);beep(660,.12);beep(990,.25,.1);done((THEMES[k]||SKINS[k])[0]+'을(를) 열었어요!')});
+  $('card').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{sync();const k=b.dataset.b,l=rw.own.includes(k)?0:price(k)-coins();if(l>0){msg('코인이 '+l+'개 더 필요해요.');return}if(!rw.own.includes(k))rw.own.push(k);wear(k);beep(660,.12);beep(990,.25,.1);done((THEMES[k]||SKINS[k])[0]+'을(를) 열었어요!')});
 }
-$('bRw').onclick=()=>openRw();
+$('bRw').onclick=()=>{rwTab='rw';openRw()};
 
 /* 새 버전이 올라와도 하던 판을 이어감 */
 const boot=d=>{if(!(d&&d.cur&&resume(d.cur)))home()};
