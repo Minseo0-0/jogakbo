@@ -380,7 +380,10 @@ function resume(c){
   const r=decode(c?.code||''),o=c?.opp?decode(c.opp):null;if(!r||(c.mode==='ghost'&&!o)){store.set('cur',null);return false}
   begin(c.mode==='ghost'?'ghost':'solo',r.seed,o,r.v);for(const v of un64(r.code.split('.')[3]))step(G.S,v);draw();check();return true;
 }
-function pop(t){const e=$('pop');e.textContent=t;e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
+/* 얻은 점수만 작게. 흰색 대신 블록 색 가운데 판에서 읽히되 가장 덜 튀는 색을 쓴다 */
+const lumOf=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const popInk=k=>{const cell=THEMES[k][5],l=lumOf(cell),q=blkOf(k).map(c=>{const m=lumOf(c);return[(Math.max(l,m)+.05)/(Math.min(l,m)+.05),c]}).sort((a,b)=>a[0]-b[0]);return q.find(x=>x[0]>=3)?.[1]||inkOf(k)};
+function pop(t,L){const e=$('pop'),n=L.length,y=L.reduce((a,q)=>a+(q>>3),0)/n,x=L.reduce((a,q)=>a+(q&7),0)/n;e.textContent=t;e.style.color=popInk(rw.theme);e.style.left=(x+.5)*12.5+'%';e.style.top=Math.max(12,(y+.5)*12.5)+'%';e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 /* 지워지는 줄을 따라 빛이 지나감 */
 function sweep(L){if(calm.matches)return;const s=boxOf().s;for(const l of L){const row=l[1]===l[0]+1,e=document.createElement('div'),c=cells[l[0]];e.className='beam';e.style.cssText+=`left:${c.offsetLeft+(row?0:s*.3)}px;top:${c.offsetTop+(row?s*.3:0)}px;width:${row?s*8:s*.4}px;height:${row?s*.4:s*8}px`;$('board').append(e);
@@ -392,7 +395,7 @@ function put(slot,y,x){
   /* 줄이 사라지는 동안에도 다음 조각을 바로 집을 수 있음 */
   if(r.lines){sweep(full(b));for(const q of r.cells){cells[q].classList.add('gone');shown[q]=''}
     for(let i=0;i<Math.min(r.lines+2,6);i++)beep(440*Math.pow(1.19,i+Math.min(G.S.streak,6)),.16,i*.06);
-    pop(box?'보물상자! 코인 +'+CHEST:r.all&&G.S.v>1?'모두 비움! 1.5배':'+'+fmt(r.gain)+(r.lines>1?' · '+r.lines+'줄':''));
+    pop('+'+fmt(r.gain),r.cells);if(box&&!calm.matches)$('gauge').querySelector('svg').animate([{transform:'none'},{transform:'scale(1.45) rotate(-10deg)'},{transform:'scale(1.3) rotate(8deg)'},{transform:'none'}],600);
     setTimeout(()=>{for(const q of r.cells)if(shown[q]===''&&cells[q].classList.contains('gone'))cells[q].className='';if(G===me)check()},250)}
   drawTray();drawInfo();setTimeout(()=>{if(G===me)saveCur()},60);if(G.mode==='live')Live.send();if(!r.lines)check();
   return true;
