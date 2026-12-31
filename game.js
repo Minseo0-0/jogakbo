@@ -364,9 +364,12 @@ const ART={
     g.fillStyle='#0000001f';g.beginPath();g.rect(0,0,112,42);[[10,48],[33,58],[56,47],[79,60],[102,50]].forEach(([x,y])=>{g.rect(x-11,30,22,y-30);g.moveTo(x+11,y);g.arc(x,y,11,0,Math.PI)});g.fill();
     g.fillStyle=cr;g.beginPath();g.rect(0,0,112,38);[[10,43],[33,53],[56,42],[79,55],[102,45]].forEach(([x,y])=>{g.rect(x-11,28,22,y-28);g.moveTo(x+11,y);g.arc(x,y,11,0,Math.PI)});g.fill();g.fillStyle='#e9dcc4';g.fillRect(0,0,112,4);
     u.dot(56,27,18,'#a3121c');u.dot(55,25,17,'#d9222e');u.dot(49,19,4.5,'#ffc2c2');g.strokeStyle='#4f7a35';g.lineWidth=4;g.lineCap='round';g.beginPath();g.moveTo(57,11);g.quadraticCurveTo(62,3,72,5);g.stroke()},
-  fur(g,c,ci,u){const r=rng(ci*97+11);g.fillStyle=tone(c,-.3);g.fillRect(0,0,112,112);g.lineCap='round';
-    for(let k=0;k<6;k++){const m=[57,47,36,25,13,4][k],n=[190,160,125,90,50,18][k];for(let i=0;i<n;i++){const a=i/n*6.2832+r()*.1,q=Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a))),R=m*Math.min(1/q,1.4)*(.78+r()*.2),L=11+r()*8,b=a+(r()-.5)*.9,x=56+R*Math.cos(a),y=56+R*Math.sin(a),up=-Math.sin(a)*.16+k*.05-.04;
-      const X=x+L*Math.cos(b),Y=y+L*Math.sin(b)+3;g.strokeStyle=tone(c,Math.max(-.4,Math.min(.6,up+(r()-.5)*.34)));g.lineWidth=2+r()*1.8;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+X)/2+(r()-.5)*7,(y+Y)/2+(r()-.5)*7,X,Y);g.stroke()}}}
+  /* 복슬 털: 가는 털을 아래부터 겹겹이 빗어 내리고, 가장자리를 어둡게 해 폭신하게 부푼 느낌 */
+  fur(g,c,ci,u){const r=rng(ci*97+11);g.fillStyle=tone(c,-.15);g.fillRect(0,0,112,112);g.lineCap='round';
+    for(let y=122;y>-14;y-=3)for(let x=-6;x<118;x+=2.5){const X=x+r()*3,Y=y+r()*4-6,n=noise(X/17,Y/21,ci*4+3),a=1.57+(noise(X/30,Y/30,ci*4)-.5)*2.4+(n-.5)*1.2,L=12+r()*8,v=(56-Y)/56*.12+(n-.5)*.62+(r()-.5)*.24+.1;
+      g.strokeStyle=tone(c,Math.max(-.34,Math.min(.66,v)));g.lineWidth=.9+r()*.9;g.beginPath();g.moveTo(X,Y);g.quadraticCurveTo(X+Math.cos(a-.35)*L*.6,Y+Math.sin(a-.35)*L*.6,X+Math.cos(a)*L,Y+Math.sin(a)*L);g.stroke()}
+    let l=g.createRadialGradient(48,42,30,54,52,82);l.addColorStop(0,'#1f2d4c00');l.addColorStop(1,'#1f2d4c66');g.fillStyle=l;g.fillRect(0,0,112,112);
+    l=g.createRadialGradient(42,32,0,42,32,46);l.addColorStop(0,'#ffffff4d');l.addColorStop(1,'#ffffff00');g.fillStyle=l;g.fillRect(0,0,112,112)}
 };
 /* ───────── 질감 그림: 한 점씩 높이와 빛을 계산해 실제 재질처럼 보이게 함 ───────── */
 const lumOf=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
