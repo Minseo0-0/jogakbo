@@ -253,9 +253,15 @@ function sfx(k,c,at=0,p=1,v=1){const S=SFX[k],T=c.currentTime+at,out=(d,g,t)=>{c
   for(const[f,e,d,g,w=0,o='triangle']of S.t||[]){const q=c.createOscillator(),t=T+w;q.type=o;q.frequency.setValueAtTime(f*p,t);q.frequency.exponentialRampToValueAtTime(e*p,t+d);q.connect(out(d,g,t));q.start(t);q.stop(t+d)}
   for(const[f,Q,d,g,w=0]of S.n||[]){if(!hiss||hiss.sampleRate!==c.sampleRate){hiss=c.createBuffer(1,c.sampleRate/2,c.sampleRate);const h=hiss.getChannelData(0);for(let i=0;i<h.length;i++)h[i]=Math.random()*2-1}
     const q=c.createBufferSource(),b=c.createBiquadFilter(),t=T+w;q.buffer=hiss;b.type='bandpass';b.frequency.value=f*p;b.Q.value=Q;q.connect(b).connect(out(d,g*1.6,t));q.start(t,Math.random()*.2);q.stop(t+d)}}
+/* 녹음된 소리가 있는 모양: [짧은 소리 개수, 하나의 길이(초), 크기]. sfx/이름.wav에 이어 붙어 있고, 놓을 때마다 하나를 골라 냄.
+   아직 못 받았으면 위의 만든 소리를 씀. 녹음 출처: Pixabay */
+const REC={key:[5,.15,.8]},recBuf={};
+const recLoad=k=>REC[k]?recBuf[k]??=fetch('sfx/'+k+'.wav').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{ac=ac||new AudioContext();return ac.decodeAudioData(b)}).then(b=>recBuf[k]=b).catch(()=>{delete recBuf[k]}):null;
+let recN=-1;
+function hit(k,c,at,p,v){const b=recBuf[k];if(!(b instanceof AudioBuffer))return sfx(k,c,at,p,v);const[n,d,g]=REC[k];recN=(recN+1+Math.floor(Math.random()*(n-1)))%n;const q=c.createBufferSource(),a=c.createGain();a.gain.value=g;q.buffer=b;q.connect(a).connect(c.destination);q.start(c.currentTime+at,recN*d,d)}
 /* 놓을 때는 한 번, 사거나 바꿀 때는 세 번 울려서 어떤 소리인지 들려줌 */
 function tap(k,show){if(!snd)return;if(!SFX[k]){beep(300);if(show){beep(380,.09,.16);beep(480,.12,.32)}return}
-  try{ac=ac||new AudioContext();if(show)[1,1.12,1.3].forEach((p,i)=>sfx(k,ac,i*.21,p,1.15));else sfx(k,ac,0,.94+Math.random()*.12)}catch(e){}}
+  try{ac=ac||new AudioContext();const play=()=>{if(show)[1,1.12,1.3].forEach((p,i)=>hit(k,ac,i*.21,p,1.15));else hit(k,ac,0,.94+Math.random()*.12)};const w=recLoad(k);if(show&&w?.then)w.then(play);else play()}catch(e){}}
 const warm=()=>{try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume().catch(()=>{})}catch(e){}};
 function sndUI(){$('sndOn').style.display=snd?'':'none';$('sndOff').style.display=snd?'none':''}
 $('bSnd').onclick=()=>{snd=!snd;store.set('snd',snd);sndUI()};sndUI();
@@ -355,6 +361,7 @@ const ART={
       const X=Math.max(2,Math.min(110,x+L*Math.cos(b))),Y=Math.max(2,Math.min(110,y+L*Math.sin(b)+3));g.strokeStyle=tone(c,Math.max(-.4,Math.min(.6,up+(r()-.5)*.34)));g.lineWidth=2+r()*1.8;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+X)/2+(r()-.5)*7,(y+Y)/2+(r()-.5)*7,X,Y);g.stroke()}}}
 };
 /* ───────── 질감 그림: 한 점씩 높이와 빛을 계산해 실제 재질처럼 보이게 함 ───────── */
+const lumOf=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
 const NZ=(()=>{const r=rng(20261231);return Float32Array.from({length:4096},r)})();
 const mixN=(a,b,t)=>a+(b-a)*t,sat=v=>v<0?0:v>1?1:v,ease=(a,b,v)=>{const t=sat((v-a)/(b-a));return t*t*(3-2*t)};
 const noise=(x,y,s=0)=>{const X=Math.floor(x),Y=Math.floor(y),a=x-X,b=y-Y,u=a*a*(3-2*a),v=b*b*(3-2*b),q=(i,j)=>NZ[((X+i)*73+(Y+j)*641+s*197)&4095];return mixN(mixN(q(0,0),q(1,0),u),mixN(q(0,1),q(1,1),u),v)};
@@ -487,7 +494,7 @@ const MODE={adv:'모험',solo:'혼자 하기',ghost:'기록 대결',live:'1:1 �
 function begin(mode,seed,opp,v=mode==='solo'?10:GUIDED.includes(opp?.v)?opp.v+1:opp?.v){
   stg=0;G={mode,S:newGame(seed,v),opp:opp||null,done:false};if(GIVEN.includes(v))G.S.fx=opp.fx;sel=-1;busy=false;$('play').classList.remove('done');
   /* 혼자 하기는 제목 없이 점수만 */
-  $('mode').textContent=mode==='solo'?'':MODE[mode];$('play').classList.toggle('adv',mode==='adv');closeSheet();show('play');shown.fill('');cells.forEach(e=>e.className='');draw();warm();
+  $('mode').textContent=mode==='solo'?'':MODE[mode];$('play').classList.toggle('adv',mode==='adv');closeSheet();show('play');shown.fill('');cells.forEach(e=>e.className='');draw();warm();if(snd)recLoad(rw.skin);
 }
 const saveCur=()=>{if(G?.mode==='adv'){store.set('advcur',G.done||!G.S.moves.length?null:{...G.S,moves:[1]});return}if(G&&G.mode!=='live')store.set('cur',G.done||!G.S.moves.length?null:snapCur())};
 const snapCur=()=>({mode:G.mode,code:encode('x',G.S),opp:G.opp?.code||null});
@@ -496,7 +503,6 @@ function resume(c){
   begin(c.mode==='ghost'?'ghost':'solo',r.seed,o,r.v);for(const v of un64(r.code.split('.')[3]))step(G.S,v);draw();check();return true;
 }
 /* 얻은 점수만 작게. 흰색 대신 블록 색 가운데 판에서 읽히되 가장 덜 튀는 색을 쓴다 */
-const lumOf=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
 const popInk=k=>{const cell=THEMES[k][5],l=lumOf(cell),q=blkOf(k).map(c=>{const m=lumOf(c);return[(Math.max(l,m)+.05)/(Math.min(l,m)+.05),c]}).sort((a,b)=>a[0]-b[0]);return q.find(x=>x[0]>=3)?.[1]||inkOf(k)};
 function pop(t,L){const e=$('pop'),n=L.length,y=L.reduce((a,q)=>a+(q>>3),0)/n,x=L.reduce((a,q)=>a+(q&7),0)/n;e.textContent=t;e.style.color=popInk(rw.theme);e.style.left=(x+.5)*12.5+'%';e.style.top=Math.max(12,(y+.5)*12.5)+'%';e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
