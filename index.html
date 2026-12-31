@@ -74,11 +74,13 @@ input,textarea{width:100%;min-height:50px;padding:10px 16px;border-radius:16px;b
 #score,#oScore{font-size:32px}.vs2 #oScore{font-size:23px}
 #mini{display:grid;grid-template-columns:repeat(8,1fr);width:62px;height:62px;gap:1px;background:var(--frame);border:3px solid var(--frame);border-radius:9px;flex:none}
 #mini i{background:var(--cell);border-radius:1px}#mini i.c1,#mini i.c2,#mini i.c3,#mini i.c4,#mini i.c5{background:var(--c)}
-.it{display:flex;gap:16px;justify-content:center;align-items:center;height:34px;flex:none;font-weight:800}
-.it .ok{background:var(--acc);color:var(--act);border-radius:99px;padding:2px 12px 2px 4px}
-.it i{display:inline-block;width:26px;height:26px;vertical-align:middle;margin-right:5px;background:center/contain no-repeat}
+.it{display:flex;gap:16px;justify-content:center;align-items:center;height:30px;margin-top:16px;flex:none;font-weight:800}
+#gauge{display:flex;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}#gauge .tr{width:104px;height:10px;border-radius:99px;background:var(--line);overflow:hidden}#gBar{display:block;height:100%;width:0;border-radius:99px;background:#f2b53a;transition:width .3s}
+/* 혼자 하기와 모험: 가운데에 큰 숫자 하나 */
+#play:not(.vs2) .top{grid-template-columns:1fr}#play:not(.vs2) #cOp{display:none}#play:not(.vs2) #cMe{background:none;color:inherit;justify-content:center;text-align:center;padding:0;height:92px}
+#play:not(.vs2) #cMe small{font-size:14px;opacity:.8}#play:not(.vs2) #score{font-size:58px}
 #board{position:relative;align-self:center;display:grid;grid-template-columns:repeat(8,var(--s));grid-auto-rows:var(--s);padding:8px;background:var(--frame);border-radius:18px;box-shadow:0 7px 0 var(--lip);flex:none;contain:layout style}
-#board>i{display:block;margin:.5px;border-radius:5px}#board>i:not(.t){background:var(--cell)}
+#board>i{display:block;margin:.5px;border-radius:3px}#board>i:not(.t){background:var(--cell)}
 #board>i.t{background-size:100% 100%}
 #board>i.pre{background:#ffffff80}#board>i.will{outline:3px solid #fff;outline-offset:-3px}
 #board>i.gone{animation:gone .24s ease-in forwards}
@@ -91,10 +93,6 @@ input,textarea{width:100%;min-height:50px;padding:10px 16px;border-radius:16px;b
 .slot canvas,#fly canvas{display:block;pointer-events:none}
 #fly{position:fixed;left:0;top:0;z-index:5;pointer-events:none;will-change:transform;contain:layout style}
 #play.done #board{opacity:.45}
-#goals{display:none;width:100%;justify-content:space-evenly;align-items:center}#goals div{text-align:center;font-size:23px;position:relative}
-#goals i{display:block;width:36px;height:36px;margin:0 auto 1px;background-position:center;background-size:contain;background-repeat:no-repeat}#goals .ok{opacity:.45}
-#play.adv #goals{display:flex}#play.adv #cOp>div:first-child,#play.adv #mini,#play.adv .it>span:not(#combo){display:none}
-.fx{position:fixed;left:0;top:0;width:38px;height:38px;z-index:6;pointer-events:none;background-position:center;background-size:contain;background-repeat:no-repeat}
 .beam{position:absolute;pointer-events:none;border-radius:99px;background:#fff;opacity:0}
 #count{position:fixed;inset:0;display:grid;place-items:center;background:#1f2d4cd9;color:#fff;font-size:150px;z-index:8}
 </style>
@@ -129,10 +127,10 @@ input,textarea{width:100%;min-height:50px;padding:10px 16px;border-radius:16px;b
   </div>
   <div class="top">
     <div id="cMe"><div><small id="myName">내 점수</small><div class="num" id="score">0</div></div></div>
-    <div class="rt" id="cOp"><div><small id="oName"></small><div class="num" id="oScore"></div><small id="oNote"></small></div><div id="mini" aria-hidden="true"></div><div id="goals"><div class="num"><i class="ic1"></i><span id="g1"></span></div><div class="num"><i class="ic2"></i><span id="g2"></span></div></div></div>
+    <div class="rt" id="cOp"><div><small id="oName"></small><div class="num" id="oScore"></div><small id="oNote"></small></div><div id="mini" aria-hidden="true"></div></div>
   </div>
   <div id="board" role="img" aria-label="8x8 놀이판"></div>
-  <div class="it" style="margin-top:13px"><span id="nG"></span><span><i class="i1"></i><span id="nB">0</span></span><span><i class="i2"></i><span id="nF">0</span></span><span id="combo"></span></div>
+  <div class="it"><div id="gauge" role="img" aria-label="보물상자 게이지"><svg viewBox="0 0 32 28" width="30" height="26" aria-hidden="true"><path d="M3 13V9a6 6 0 016-6h14a6 6 0 016 6v4z" fill="#c9772b"/><path d="M3 13h26v10a2 2 0 01-2 2H5a2 2 0 01-2-2z" fill="#a85a1c"/><path d="M8 3h3v22H8zM21 3h3v22h-3zM3 12h26v2.6H3z" fill="#f2c45a"/><rect x="13" y="10" width="6" height="8" rx="1.6" fill="#ffe39a"/></svg><span class="tr"><i id="gBar"></i></span><span id="gTxt"></span></div><span id="combo"></span></div>
   <div id="tray"></div>
 </main>
 <div id="fly" hidden></div>
