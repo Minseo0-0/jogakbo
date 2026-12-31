@@ -254,8 +254,8 @@ function sfx(k,c,at=0,p=1,v=1){const S=SFX[k],T=c.currentTime+at,out=(d,g,t)=>{c
   for(const[f,Q,d,g,w=0]of S.n||[]){if(!hiss||hiss.sampleRate!==c.sampleRate){hiss=c.createBuffer(1,c.sampleRate/2,c.sampleRate);const h=hiss.getChannelData(0);for(let i=0;i<h.length;i++)h[i]=Math.random()*2-1}
     const q=c.createBufferSource(),b=c.createBiquadFilter(),t=T+w;q.buffer=hiss;b.type='bandpass';b.frequency.value=f*p;b.Q.value=Q;q.connect(b).connect(out(d,g*1.6,t));q.start(t,Math.random()*.2);q.stop(t+d)}}
 /* 녹음된 소리가 있는 모양: [짧은 소리 개수, 하나의 길이(초), 크기, 그 뒤에 붙은 긴 소리의 길이(살 때 한 번)]. sfx/이름.wav에 이어 붙어 있고, 놓을 때마다 하나를 골라 냄.
-   아직 못 받았으면 위의 만든 소리를 씀. 녹음 출처: Pixabay. fur는 녹음이 아니라 쓰다듬는 소리를 만들어 저장한 것 */
-const REC={key:[5,.15,.8],dice:[4,.1,.8,.9],glass:[4,.24,.7],ice:[4,.2,.8,1.5],wood:[3,.13,.85],jelly:[4,.16,.85],sugar:[4,.24,.65,1.6],fur:[4,.24,.6,1.4]},recBuf={};
+   아직 못 받았으면 위의 만든 소리를 씀. 녹음 출처: Pixabay, fur는 Kenney Impact Sounds의 카펫 소리(CC0) */
+const REC={key:[5,.15,.8],dice:[4,.1,.8,.9],glass:[4,.24,.7],ice:[4,.2,.8,1.5],wood:[3,.13,.85],jelly:[4,.16,.85],sugar:[4,.24,.65,1.6],fur:[4,.36,.8,1.4]},recBuf={};
 const recLoad=k=>REC[k]?recBuf[k]??=fetch('sfx/'+k+'.wav').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{ac=ac||new AudioContext();return ac.decodeAudioData(b)}).then(b=>recBuf[k]=b).catch(()=>{delete recBuf[k]}):null;
 let recN=-1;
 function hit(k,c,at,p,v){const b=recBuf[k];if(!(b instanceof AudioBuffer))return sfx(k,c,at,p,v);const[n,d,g]=REC[k];recN=(recN+1+Math.floor(Math.random()*(n-1)))%n;const q=c.createBufferSource(),a=c.createGain();a.gain.value=g;q.buffer=b;q.connect(a).connect(c.destination);q.start(c.currentTime+at,recN*d,d)}
