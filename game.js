@@ -317,7 +317,10 @@ function pieceCanvas(p,z,sh=0,set=SPR){const q=SHAPES[p.s],d=Math.min(window.dev
 const shown=Array(64).fill('');
 const paint=out=>{for(let i=0;i<64;i++)if(shown[i]!==out[i]){shown[i]=out[i];cells[i].className=out[i]}};
 const drawBoard=()=>paint(G.S.b.map(cls));
-function drawTray(){const z=boxOf().s*.5,f=document.createDocumentFragment();G.S.tray.forEach((p,i)=>{const e=document.createElement('div');e.className='slot'+(sel===i?' sel':'')+(p&&!canFit(G.S.b,p)?' no':'');e.dataset.i=i;if(p){const c=pieceCanvas(p,z);c.dataset.c=JSON.stringify(SHAPES[p.s].c);e.append(c)}f.append(e)});$('tray').replaceChildren(f)}
+/* 아래 조각: 셋이 같은 크기로 들어가는 만큼 크게. 넓은 조각은 자리를 넓게 쓰고, 하나를 놓아도 남은 조각은 그 자리에 그대로 */
+let lay=[2,2,2,3],layS=null,layK=-1;
+function drawTray(){const S=G.S;if(layS!==S||layK!==S.k||S.tray.every(p=>p)){layS=S;layK=S.k;const T=S.tray.filter(p=>p).map(p=>SHAPES[p.s]);lay=[...S.tray.map(p=>Math.max(1.6,p?SHAPES[p.s].wd:1.6)+.45),Math.max(...T.map(q=>q.h),1)];$('tray').style.gridTemplateColumns=lay.slice(0,3).map(v=>`minmax(0,${v}fr)`).join(' ')}
+  const z=Math.min(boxOf().s*.8,$('tray').clientWidth/(lay[0]+lay[1]+lay[2]),($('tray').clientHeight-6)/(lay[3]+.1)),f=document.createDocumentFragment();G.S.tray.forEach((p,i)=>{const e=document.createElement('div');e.className='slot'+(sel===i?' sel':'')+(p&&!canFit(G.S.b,p)?' no':'');e.dataset.i=i;if(p){const c=pieceCanvas(p,z,.1);c.dataset.c=JSON.stringify(SHAPES[p.s].c);e.append(c)}f.append(e)});$('tray').replaceChildren(f)}
 addEventListener('resize',()=>{if(G&&!drag)drawTray()});
 function drawOpp(){
   const o=G.opp;$('mini').hidden=!o;

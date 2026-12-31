@@ -84,8 +84,8 @@ input,textarea{width:100%;min-height:50px;padding:10px 16px;border-radius:16px;b
 #pop{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-size:40px;color:#fff;white-space:nowrap;pointer-events:none;opacity:0;text-shadow:0 4px 0 #131d33,0 0 3px #131d33}
 #pop.on{animation:pop .95s ease-out}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,-20%) scale(.7)}20%,65%{opacity:1;transform:translate(-50%,-50%)}to{opacity:0;transform:translate(-50%,-95%)}}
-#tray{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-height:112px;max-height:170px;margin-top:2px}
-.slot{display:grid;place-items:center;border-radius:20px;background:#1f2d4c26;cursor:grab}.slot.sel{outline:3px solid var(--plum)}.slot.no canvas{opacity:.35}
+#tray{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;min-height:112px;max-height:200px;margin-top:2px}
+.slot{display:grid;place-items:center;border-radius:20px;cursor:grab}.slot.sel{outline:3px solid var(--plum)}.slot.no canvas{opacity:.35}
 .slot canvas,#fly canvas{display:block;pointer-events:none}
 #fly{position:fixed;left:0;top:0;z-index:5;pointer-events:none;will-change:transform;contain:layout style}
 #play.done #board{opacity:.45}
