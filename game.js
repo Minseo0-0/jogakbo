@@ -8,8 +8,11 @@ const WSUM=SHAPES.reduce((a,s)=>a+s.w,0);
 const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 /* v3: 모양 종류를 먼저 뽑고(한 묶음에 같은 종류는 한 번만) 방향은 똑같은 확률로 뽑음. [첫 번호, 방향 수, 비중] */
 const FAM=[[0,1,2],[1,2,4],[3,2,5],[5,2,3],[7,2,2],[9,1,5],[10,2,4],[12,1,2],[13,4,5],[17,8,5],[25,4,5],[29,4,5],[33,4,2]];
-function deal(seed,k,v){const r=rng(seed^Math.imul(k+1,0x9E3779B1)),left=[...FAM];return[0,1,2].map(()=>{let i=0;
-  if(v>2){let n=r()*left.reduce((a,f)=>a+f[2],0),j=0;while((n-=left[j][2])>=0)j++;const f=left.splice(j,1)[0];i=f[0]+Math.floor(r()*f[1])}
+/* v10 혼자 하기: 1,000점마다 한 단계. 단계가 오를수록 작은 조각은 줄고 큰 조각과 꺾인 조각이 늘어남 */
+const CLEAR=500,STEP=1000,TOP=10,stageOf=S=>1+Math.floor(S.score/STEP),hardOf=S=>Math.min(1,(stageOf(S)-1)/(TOP-1));
+const PUSH=[-.9,-.8,-.5,.3,2.5,-.3,.6,3,-.5,.3,.3,1.6,2.5];
+function deal(seed,k,v,h=0){const r=rng(seed^Math.imul(k+1,0x9E3779B1)),left=h?FAM.map((f,i)=>[f[0],f[1],f[2]*(1+PUSH[i]*h)]):[...FAM];return[0,1,2].map(()=>{let i=0;
+  if(v>2){let n=r()*left.reduce((a,f)=>a+f[2],0),j=0;while((n-=left[j][2])>=0&&j<left.length-1)j++;const f=left.splice(j,1)[0];i=f[0]+Math.floor(r()*f[1])}
   else{let n=r()*WSUM;while((n-=SHAPES[i].w)>=0)i++}
   const col=1+Math.floor(r()*5);return{s:i,v:SHAPES[i].c.map(()=>{const q=r();return col+(v>6?0:q<.1?10:q<.2?20:0)})}})}
 /* v1: 판을 비우면 +300 (옛 기록용), v2: 판을 비우면 전체 점수 1.5배 */
@@ -20,14 +23,15 @@ const LAST=30,PAT=['c0c0000000000303','0018187e7e181800','e7818100008181e7','183
 /* 단계 목표: 지울 줄 수 */
 const NEED0=4,NEEDK=.6;
 /* 매주 월요일에 새 지도: 주 번호로 판 모양, 뒤집기, 색, 길이 바뀌고 모두에게 같은 지도가 나옴 */
-function level(L,w=week()){
+/* up: 30단계를 모두 깬 주마다 1씩 쌓이는 난이도. 모든 단계에서 지울 줄이 그만큼 늘어남 */
+function level(L,w=week(),up=0){
   const r=rng(L*7919+w*104729+13),i=(L-1)%PAT.length,late=L>PAT.length,flip=late!==!!(w>>1&1),mir=w&1,hx=PAT[Math.floor(i/3)*3+(i+w+(late?1:0))%3].match(/../g).map(h=>parseInt(h,16));if(flip)hx.reverse();
-  const need=[Math.round(NEED0+(L-1)*NEEDK)+(L%5?0:2)],c1=1+(L+w)%5,c2=1+(L+w+2)%5,b=[];
+  const need=[Math.round(NEED0+(L-1)*NEEDK)+(L%5?0:2)+Math.min(up,20)],c1=1+(L+w)%5,c2=1+(L+w+2)%5,b=[];
   hx.forEach((h,y)=>{for(let x=0;x<8;x++){let v=0;if(h>>(mir?x:7-x)&1){v=(y+(flip?x:0))%4<2?c1:c2}b.push(v)}});
   return{need,b}}
 /* 되도록 셋 중 둘, 적어도 하나는 놓을 수 있게 */
 function advDeal(S){let t;S.k++;if(S.moves.length){const w=guide(S,Math.random);if(w)return dress(w,Math.random,9)}for(let i=0;i<30;i++){t=deal(Math.floor(Math.random()*2**32)|0,S.k,9);if(t.filter(p=>canFit(S.b,p)).length>(i<20?1:0))break}return t}
-function advNew(L){const l=level(L),S=newGame(1);S.b=l.b;S.adv={L,w:week(),need:l.need,all:[...l.need],cont:false};S.tray=advDeal(S);return S}
+function advNew(L,up=0){const l=level(L,week(),up),S=newGame(1);S.b=l.b;S.adv={L,w:week(),need:l.need,all:[...l.need],cont:false};S.tray=advDeal(S);return S}
 /* 이어하기: 작은 블록 3개 */
 function advSmall(S){const ok=[0,1,2,3,4].filter(i=>canFit(S.b,{s:i}));return[0,1,2].map(i=>{const k=i?ok[Math.floor(Math.random()*ok.length)]:ok[Math.min(1,ok.length-1)];return{s:k,v:SHAPES[k].c.map(()=>1+Math.floor(Math.random()*5))}})}
 /* ───────── 판을 다 비우는 순서: 스택이 쌓이면, 잘 놓았을 때 판이 모두 비는 조각을 차례로 준다 ─────────
@@ -73,19 +77,20 @@ function nearSet(w0,r){
 const STACK=24,TRY=6,gapOf=n=>4+n*2;
 /* 이번 묶음에 줄 조각 셋. 비우기를 시작할 때가 아니면 null */
 function guide(S,r){
-  if(!S.go&&S.k-(S.last||0)>=gapOf(S.runs||0)&&count(S.b)>=STACK){S.go=TRY;S.runs=(S.runs||0)+1}
+  if(!S.go&&S.k-(S.last||0)>=gapOf(S.runs||0)+(S.v===10?2+stageOf(S):0)&&count(S.b)>=STACK){S.go=S.v===10?4:TRY;S.runs=(S.runs||0)+1}
   if(!S.go)return null;S.last=S.k;const w=rowsOf(S.b);if(w.every(m=>!m)){S.go=0;S.next=null;return null}
   S.go--;const key=w.join();let p=S.next&&S.next[0]===key?S.next[1]:planClear(w,3,r)||planClear(w,6,r);S.next=null;let ids;
   if(p){const now=p.slice(0,3),more=p.slice(3);let t=w;for(const[i,y,x]of now)t=drop(t,i,y,x);if(more.length)S.next=[t.join(),more];ids=now.map(q=>q[0]);while(ids.length<3)ids.push([0,1,2,3,4][Math.floor(r()*5)])}
   else ids=nearSet(w,r);
   if(!ids)return null;for(let i=2;i;i--){const j=Math.floor(r()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}return ids}
 const dress=(ids,r,v)=>ids.map(s=>{const col=1+Math.floor(r()*5);return{s,v:SHAPES[s].c.map(()=>{const q=r();return col+(v>6?0:q<.1?10:q<.2?20:0)})}});
-const GUIDED=[5,7],GIVEN=[6,8];
+const GUIDED=[5,7,10],GIVEN=[6,8,11];
 /* v5(혼자 하기): 판과 씨앗만으로 정해져서 기록을 다시 계산해도 같은 조각이 나옴
-   v6(v5 기록과의 대결): 상대가 받은 조각을 같은 차례에 그대로 받음 */
+   v6(v5 기록과의 대결): 상대가 받은 조각을 같은 차례에 그대로 받음
+   v10(단계가 있는 혼자 하기)은 점수에 따라 조각이 달라져서 모든 묶음을 남기고, v11(그 기록과의 대결)이 그대로 받음 */
 function nextTray(S){const k=++S.k,r=rng(S.seed^Math.imul(k+3,0x85EBCA6B));let w=null;
-  if(GIVEN.includes(S.v))w=S.fx.find(f=>f[0]===k)?.slice(1);else if(GUIDED.includes(S.v)){w=guide(S,r);if(w)S.fx.push([k,...w])}
-  return w?dress(w,r,S.v):deal(S.seed,k,S.v)}
+  if(GIVEN.includes(S.v))w=S.fx.find(f=>f[0]===k)?.slice(1);else if(GUIDED.includes(S.v)){w=guide(S,r);if(!w&&S.v===10)w=deal(S.seed,k,10,hardOf(S)).map(p=>p.s);if(w)S.fx.push([k,...w])}
+  return w?dress(w,r,S.v):deal(S.seed,k,S.v,S.v>9?hardOf(S):0)}
 function fits(b,p,y,x){const s=SHAPES[p.s];return y>=0&&x>=0&&y+s.h<=8&&x+s.wd<=8&&s.c.every(([a,c])=>!b[(y+a)*8+x+c])}
 const canFit=(b,p)=>{for(let i=0;i<64;i++)if(fits(b,p,i>>3,i&7))return true;return false};
 const isOver=S=>!S.tray.some(p=>p&&canFit(S.b,p));
@@ -99,7 +104,7 @@ function place(S,slot,pos){
     if(S.adv)S.adv.need[0]=Math.max(0,S.adv.need[0]-L.length);
     /* v4: 하트와 번개를 목표만큼 모으면 보너스, 다음 목표는 3개씩 커짐 */
     if(S.v>3&&S.v<7&&!S.adv&&S.btn>=S.goal&&S.flw>=S.goal){won=300*S.lv;gain+=won;S.lv++;S.goal=Math.min(S.goal+3,20);S.btn=S.flw=0}
-    all=S.b.every(v=>!v);if(all)gain=S.v===1?gain+300:Math.round((S.score+gain)*1.5)-S.score}
+    all=S.b.every(v=>!v);if(all)gain=S.v===1?gain+300:S.v>9?gain+CLEAR:Math.round((S.score+gain)*1.5)-S.score}
   else S.streak=0;
   S.score+=gain;S.tray[slot]=null;S.moves.push(slot*64+pos);
   if(S.tray.every(t=>!t))S.tray=S.adv?advDeal(S):nextTray(S);
@@ -119,9 +124,9 @@ const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_
 const un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const encode=(n,S)=>['JB'+S.v,b64(new TextEncoder().encode(n)),(S.seed>>>0).toString(36),b64(S.moves),...(GIVEN.includes(S.v)?[b64(S.fx.flatMap(([k,...w])=>[k>>8,k&255,...w]))]:[])].join('.');
 function decode(text){try{
-  const m=String(text).match(/JB([68])\.([\w-]*)\.([a-z0-9]+)\.([\w-]+)\.([\w-]*)/)||String(text).match(/JB([1-579])\.([\w-]*)\.([a-z0-9]+)\.([\w-]+)/);if(!m||m[4].length>9000)return null;
+  const m=String(text).match(/JB(6|8|11)\.([\w-]*)\.([a-z0-9]+)\.([\w-]+)\.([\w-]*)/)||String(text).match(/JB(10|[1-579])\.([\w-]*)\.([a-z0-9]+)\.([\w-]+)/);if(!m||m[4].length>9000)return null;
   const S=newGame(parseInt(m[3],36)|0,+m[1]),track=[{score:0,b:'0'.repeat(64)}];
-  if(GIVEN.includes(+m[1])){const u=un64(m[5]);if(u.length%5||u.length>2000)return null;for(let i=0;i<u.length;i+=5){const w=[...u.slice(i+2,i+5)];if(w.some(s=>s>=SHAPES.length))return null;S.fx.push([u[i]<<8|u[i+1],...w])}}
+  if(GIVEN.includes(+m[1])){const u=un64(m[5]);if(u.length%5||u.length>9000)return null;for(let i=0;i<u.length;i+=5){const w=[...u.slice(i+2,i+5)];if(w.some(s=>s>=SHAPES.length))return null;S.fx.push([u[i]<<8|u[i+1],...w])}}
   for(const v of un64(m[4])){if(!step(S,v))return null;track.push({score:S.score,b:mini(S.b)})}
   return{name:(new TextDecoder().decode(un64(m[2]))||'이름 없음').slice(0,10),cont:!!S.cont,v:S.v,fx:S.fx,seed:S.seed,score:S.score,track,code:m[0]};
 }catch(e){return null}}
@@ -167,11 +172,15 @@ async function syncTime(){if(!window.JBNet)return;try{const q=await fetch('manif
 const dayKey=(o=0)=>{const d=new Date(Date.now()+tOff);d.setDate(d.getDate()+o);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const dayNo=()=>{const d=new Date(Date.now()+tOff);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5+3},weekNow=()=>Math.floor(dayNo()/7);
 /* 이번 주 지도 번호와 진행도. 날짜처럼 앞으로만 넘어감 */
-const week=()=>{if(!rw.adv.w||tOk&&rw.adv.w<weekNow())rw.adv={w:weekNow(),n:0};return rw.adv.w},prog=()=>(week(),rw.adv.n);
+/* 다 깨고 주가 바뀌면 난이도가 하나 오름 */
+/* 모험을 이만큼(일) 안 하면 난이도가 처음으로 돌아감 */
+const IDLE=14;
+const upNext=a=>a.up+(a.n>=LAST?1:0);
+const week=()=>{if(!rw.adv.w||tOk&&rw.adv.w<weekNow())rw.adv={w:weekNow(),n:0,up:upNext(rw.adv),d:rw.adv.d};if(tOk&&rw.adv.up&&dayNo()-rw.adv.d>=IDLE)rw.adv={...rw.adv,up:0};return rw.adv.w},prog=()=>(week(),rw.adv.n);
 const leftText=()=>{const d=7-dayNo()%7;if(d>1)return d+'일 남음';const n=new Date(Date.now()+tOff);return Math.max(1,24-n.getHours())+'시간 남음'};
 const num=v=>Number.isFinite(v)&&v>0?Math.min(1e7,Math.floor(v)):0;
 const cleanRw=x=>{x=x&&typeof x==='object'?x:{};const d=x.day&&typeof x.day==='object'?x.day:{},g=x.gift&&typeof x.gift==='object'?x.gift:{};const own=(Array.isArray(x.own)?x.own:[]).filter(k=>Object.hasOwn(THEMES,k)||Object.hasOwn(SKINS,k));
-  return{earned:num(x.earned),own:[...new Set(own)],theme:Object.hasOwn(THEMES,x.theme)?x.theme:'coral',skin:Object.hasOwn(SKINS,x.skin)?x.skin:'bevel',seeds:(Array.isArray(x.seeds)?x.seeds:[]).filter(Number.isFinite).slice(-60),adv:{w:num(x.adv?.w),n:Math.min(LAST,num(x.adv?.n))},spent:num(x.spent),gift:{last:String(g.last||''),n:num(g.n)},day:{d:String(d.d||''),games:num(d.games),lines:num(d.lines),duel:num(d.duel),win:num(d.win),play:num(d.play),got:(Array.isArray(d.got)?d.got:[]).filter(k=>MIS.some(m=>m[0]===k))}}};
+  return{earned:num(x.earned),own:[...new Set(own)],theme:Object.hasOwn(THEMES,x.theme)?x.theme:'coral',skin:Object.hasOwn(SKINS,x.skin)?x.skin:'bevel',seeds:(Array.isArray(x.seeds)?x.seeds:[]).filter(Number.isFinite).slice(-60),adv:{w:num(x.adv?.w),n:Math.min(LAST,num(x.adv?.n)),up:num(x.adv?.up),d:num(x.adv?.d)||num(x.adv?.w)*7+6},spent:num(x.spent),gift:{last:String(g.last||''),n:num(g.n)},day:{d:String(d.d||''),games:num(d.games),lines:num(d.lines),duel:num(d.duel),win:num(d.win),play:num(d.play),got:(Array.isArray(d.got)?d.got:[]).filter(k=>MIS.some(m=>m[0]===k))}}};
 /* 저장값에 확인용 지문을 붙여서, 저장소 숫자를 직접 고치면 무시함 */
 const mark=t=>{let a=0x9e3779b9,b=0x41c6ce57;for(const ch of'jgb:'+t+':'+t.length){const c=ch.codePointAt(0);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);return(a>>>0).toString(36)+(b>>>0).toString(36)};
 function readRw(){const w=store.get('wallet',null);if(w&&typeof w.d==='string')try{if(w.h===mark(w.d))return cleanRw(JSON.parse(w.d))}catch(e){}
@@ -181,7 +190,7 @@ let rw=readRw();
 const price=k=>(THEMES[k]||SKINS[k])[1],coins=()=>Math.max(0,rw.earned-rw.spent-rw.own.reduce((a,k)=>a+price(k),0));
 /* 날짜는 앞으로만 넘어감: 시계를 되돌려도 미션이 다시 열리지 않음 */
 const today=()=>{if(!rw.day.d||tOk&&rw.day.d<dayKey())rw.day={d:dayKey(),games:0,lines:0,duel:0,win:0,play:0,got:[]};return rw.day};
-const mergeRw=(a,b)=>{const m={...a,seeds:[...new Set([...a.seeds,...b.seeds])].slice(-60),adv:a.adv.w===b.adv.w?{w:a.adv.w,n:Math.max(a.adv.n,b.adv.n)}:a.adv.w>b.adv.w?a.adv:b.adv,spent:Math.max(a.spent,b.spent),earned:Math.max(a.earned,b.earned),own:[...new Set([...a.own,...b.own])]};if(b.gift.last>a.gift.last)m.gift=b.gift;
+const mergeRw=(a,b)=>{const m={...a,seeds:[...new Set([...a.seeds,...b.seeds])].slice(-60),adv:a.adv.w===b.adv.w?{w:a.adv.w,n:Math.max(a.adv.n,b.adv.n),up:Math.max(a.adv.up,b.adv.up),d:Math.max(a.adv.d,b.adv.d)}:((n,o)=>({...n,up:Math.max(n.up,upNext(o)),d:Math.max(n.d,o.d)}))(...(a.adv.w>b.adv.w?[a.adv,b.adv]:[b.adv,a.adv])),spent:Math.max(a.spent,b.spent),earned:Math.max(a.earned,b.earned),own:[...new Set([...a.own,...b.own])]};if(b.gift.last>a.gift.last)m.gift=b.gift;
   if(b.day.d>a.day.d)m.day=b.day;else if(b.day.d===a.day.d)m.day={d:a.day.d,games:Math.max(a.day.games,b.day.games),lines:Math.max(a.day.lines,b.day.lines),duel:Math.max(a.day.duel,b.day.duel),win:Math.max(a.day.win,b.day.win),play:Math.max(a.day.play,b.day.play),got:[...new Set([...a.day.got,...b.day.got])]};return m};
 const giftReady=()=>tOk&&rw.gift.last<dayKey(),misReady=()=>tOk&&MIS.some(([k,,n])=>today()[k]>=n&&!today().got.includes(k));
 const saveRw=()=>{writeRw();pushHist()};
@@ -224,14 +233,15 @@ const merge=(a,b)=>{const m=new Map();[...b,...a].filter(okRec).forEach(r=>m.set
 const pushHist=()=>{hist=merge(hist,store.get('hist',[]));store.set('hist',hist);if(hdoc){const l=JSON.parse(JSON.stringify(hist)),w=JSON.parse(JSON.stringify(rw));hsave=hsave.then(()=>hdoc.set({list:l,rw:w})).catch(()=>{})}};
 function addRec(S,mode,vs){if(!S.moves.length)return null;const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:Date.now(),mode,score:S.score,name:nick(),code:encode(nick(),S)};if(vs)r.vs=vs;const dup=hist.find(h=>h.code===r.code);if(dup&&mode==='solo')return dup;hist=merge([r],hist);pushHist();return r}
 hist=merge(hist,[]);
-const best=()=>hist.reduce((a,r)=>Math.max(a,r.score),0);
+/* 단계가 생기기 전 기록은 점수가 훨씬 잘 나와서 최고 기록에 넣지 않음 (내 기록 목록에는 남음) */
+const best=()=>hist.reduce((a,r)=>/^JB1[01]\./.test(r.code)?Math.max(a,r.score):a,0);
 (async()=>{try{const[db,user]=await Promise.all([window.claude?.use?.('db'),window.claude?.use?.('user')]);const id=await user?.id?.();if(db)shared={db,id};if(!db||!id)return;
   const d=db.doc('data/users/'+id+'/history');
   const off=d.onSnapshot(s=>{if(s.metadata.fromCache)return;const old=s.exists?(s.data().list||[]):[];const first=!hdoc,or=cleanRw(s.exists?s.data().rw:null);hdoc=d;const pt=rw.theme,ps=rw.skin;sync();rw=mergeRw(rw,or);if(first&&!store.get('wallet',null)){rw.theme=or.theme;rw.skin=or.skin}writeRw();if(rw.theme!==pt)applyTheme();if(rw.skin!==ps||rw.theme!==pt){bake(rw.skin);redraw()}hist=merge(hist,old);store.set('hist',hist);if(first&&(rw.earned>or.earned||rw.adv.w>or.adv.w||rw.adv.w===or.adv.w&&rw.adv.n>or.adv.n||hist.some(r=>!old.some(o=>o.id===r.id))))pushHist();if(!$('home').hidden)home()},()=>{hdoc=null});
 }catch(e){}})();
 
 /* ───────── 전체 순위: 한 사람당 최고 점수 하나. 점수는 수순을 다시 계산해 확인하고, 연습할 수 있는 기록 대결은 제외 ───────── */
-const RULES=[4,5,7],rkCache=new Map();let pid=store.get('pid','');if(!/^[a-z0-9]{12,24}$/.test(pid)){pid=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>(x%36).toString(36)).join('');store.set('pid',pid)}
+const RULES=[10],rkCache=new Map();let pid=store.get('pid','');if(!/^[a-z0-9]{12,24}$/.test(pid)){pid=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>(x%36).toString(36)).join('');store.set('pid',pid)}
 function rkRead(e){
   if(!e||typeof e.p!=='string'||e.p.length>120||typeof e.c!=='string'||e.c.length>2600||!Number.isFinite(e.t))return null;
   let d=rkCache.get(e.c);if(d===undefined){const o=decode(e.c);d=o&&o.code===e.c&&RULES.includes(o.v)&&!o.cont?{name:o.name,score:o.score}:null;if(rkCache.size>400)rkCache.clear();rkCache.set(e.c,d)}
@@ -361,7 +371,8 @@ function drawOpp(){
   $('oScore').textContent=fmt(sc);$('oNote').textContent=n;$('cMe').classList.toggle('lead',G.S.score>sc);$('cOp').classList.toggle('lead',sc>G.S.score);
   if(b)minis.forEach((e,i)=>setC(e,+b[i]?'c'+b[i]:''));
 }
-function drawInfo(){const S=G.S,P=$('play');P.classList.toggle('vs2',!!G.opp);
+let stg=0;
+function drawInfo(){const S=G.S,P=$('play');if(S.v>9&&!G.done){const n=stageOf(S);$('mode').textContent=MODE[G.mode]+' · '+n+'단계';if(n>stg&&S.moves.length&&stg){beep(523,.12,.2);beep(659,.12,.3);beep(784,.25,.4);if(!calm.matches)$('mode').animate([{transform:'none'},{transform:'scale(1.25)'},{transform:'none'}],700)}stg=n}else stg=0;P.classList.toggle('vs2',!!G.opp);
   /* 모험은 남은 줄, 혼자 하기는 점수 하나만 크게. 대결은 두 사람 점수를 나란히 */
   $('myName').textContent=S.adv?'지울 줄':G.opp?'내 점수':'최고 기록 '+fmt(Math.max(best(),S.score));$('score').textContent=S.adv?S.adv.need[0]||'완료':fmt(S.score);
   const full=!S.adv&&boxLeft()<=chests(S)*CHEST;$('gauge').hidden=!!S.adv;$('gBar').style.width=(full?100:S.lines%BOX/BOX*100)+'%';$('gTxt').textContent=full?'오늘 코인을 다 모았어요':S.lines%BOX+'/'+BOX+(chests(S)?' · 상자 '+chests(S)+'개':'');$('gauge').classList.toggle('full',full);
@@ -370,8 +381,8 @@ function draw(){drawBoard();drawTray();drawInfo()}
 
 /* ───────── 게임 진행 ───────── */
 const MODE={adv:'모험',solo:'혼자 하기',ghost:'기록 대결',live:'1:1 대결'};
-function begin(mode,seed,opp,v=mode==='solo'?7:GUIDED.includes(opp?.v)?opp.v+1:opp?.v){
-  G={mode,S:newGame(seed,v),opp:opp||null,done:false};if(GIVEN.includes(v))G.S.fx=opp.fx;sel=-1;busy=false;$('play').classList.remove('done');
+function begin(mode,seed,opp,v=mode==='solo'?10:GUIDED.includes(opp?.v)?opp.v+1:opp?.v){
+  stg=0;G={mode,S:newGame(seed,v),opp:opp||null,done:false};if(GIVEN.includes(v))G.S.fx=opp.fx;sel=-1;busy=false;$('play').classList.remove('done');
   $('mode').textContent=MODE[mode];$('play').classList.toggle('adv',mode==='adv');closeSheet();show('play');shown.fill('');cells.forEach(e=>e.className='');draw();warm();
 }
 const saveCur=()=>{if(G?.mode==='adv'){store.set('advcur',G.done||!G.S.moves.length?null:{...G.S,moves:[1]});return}if(G&&G.mode!=='live')store.set('cur',G.done||!G.S.moves.length?null:snapCur())};
@@ -414,7 +425,7 @@ function offerSolo(why){
     $('sEnd').onclick=()=>{if(G!==me||!me.done||me.asked)return;me.asked=true;me.done=false;closeSheet();finish(why)}},600)}
 function result(r,was){
   const S=G.S,o=G.opp,os=o?(o.score||0):0,t=!o?(S.score>was&&was?'최고 기록이에요!':'끝났어요'):S.score>os?'이겼어요!':S.score<os?'아쉽게 졌어요':'비겼어요';
-  sheet(`<h2>${t}</h2><p>${esc(G.why)}${o&&o.bad?' · 상대 점수가 기록과 맞지 않아 다시 계산했어요':''}${o&&o.gone?' · 상대 연결이 끊겼어요':''} · 지운 줄 ${S.lines}개</p>`+
+  sheet(`<h2>${t}</h2><p>${esc(G.why)}${o&&o.bad?' · 상대 점수가 기록과 맞지 않아 다시 계산했어요':''}${o&&o.gone?' · 상대 연결이 끊겼어요':''} · 지운 줄 ${S.lines}개${S.v>9?' · '+stageOf(S)+'단계까지':''}</p>`+
   (o?`<div class="vs"><div class="${S.score>=os?'win':''}">나<div class="num">${fmt(S.score)}</div></div><div class="${os>=S.score?'win':''}">${esc(o.name)}<div class="num">${fmt(os)}</div></div></div>`:`<div class="big num" style="letter-spacing:0;padding-left:0">${fmt(S.score)}</div>`)+
   '<div id="rk"></div>'+
   (G.coin?`<div class="earn"><i class="coin"></i>${chests(S)&&today().play?'보물상자 '+chests(S)+'개 · ':''}코인 ${G.coin}개를 받았어요</div>`:today().play>=PLAYCAP?'<div class="earn" style="font-size:15px">오늘 플레이로 받을 코인은 다 받았어요</div>':'')+
@@ -536,10 +547,10 @@ const Live={room:null,lob:null,ready:null,st:null,off:null,tick:0,
 /* ───────── 모험 진행과 단계 지도 ───────── */
 const prize=L=>L===LAST?100:L%5?2:7,CONT=50;
 const goodSave=(c,L)=>L<=prog()+1&&c&&c.adv&&c.adv.w===week()&&c.adv.L===L&&Array.isArray(c.b)&&c.b.length===64&&Array.isArray(c.tray)&&c.tray.length===3&&c.tray.every(p=>!p||SHAPES[p.s]&&p.v?.length===SHAPES[p.s].c.length)&&c.adv.need?.length===1;
-function advStart(L,fresh){const c=store.get('advcur',null);begin('adv',1);G.S=!fresh&&goodSave(c,L)?c:advNew(L);$('mode').textContent=L+'단계';draw();check()}
+function advStart(L,fresh){week();if(rw.adv.d!==dayNo()){rw.adv.d=dayNo();writeRw()}const c=store.get('advcur',null);begin('adv',1);G.S=!fresh&&goodSave(c,L)?c:advNew(L,rw.adv.up);$('mode').textContent=L+'단계';draw();check()}
 function advDone(){G.done=true;cancelDrag();saveCur();$('play').classList.add('done');sync();const d=today();d.games++;d.lines+=G.S.lines}
-function advWin(){const L=G.S.adv.L,me=G;advDone();const old=G.S.adv.w!==week(),first=!old&&L===prog()+1;if(first){rw.adv={w:week(),n:L};rw.earned+=prize(L)}saveRw();drawInfo();[523,659,784,1047].forEach((f,i)=>beep(f,.2,i*.09));
-  setTimeout(()=>{if(G!==me)return;const end=L===LAST;sheet(`<h2>${L}단계를 깼어요!</h2><p>${old?'그사이 새 지도가 열렸어요. 새 지도에서 1단계부터 시작해요.':end?'이번 주 지도를 모두 깼어요! 월요일에 새 지도가 열려요.':'점수 '+fmt(me.S.score)+'점 · 지운 줄 '+me.S.lines+'개'}</p>${first?`<div class="earn"><i class="coin"></i>코인 ${prize(L)}개를 받았어요</div>`:''}<div class="stack">${end||old?'':`<button class="main" id="aNext">${L+1}단계로</button>`}<button id="aMap">지도 보기</button></div>`);
+function advWin(){const L=G.S.adv.L,me=G;advDone();const old=G.S.adv.w!==week(),first=!old&&L===prog()+1;if(first){rw.adv={...rw.adv,w:week(),n:L};rw.earned+=prize(L)}saveRw();drawInfo();[523,659,784,1047].forEach((f,i)=>beep(f,.2,i*.09));
+  setTimeout(()=>{if(G!==me)return;const end=L===LAST;sheet(`<h2>${L}단계를 깼어요!</h2><p>${old?'그사이 새 지도가 열렸어요. 새 지도에서 1단계부터 시작해요.':end?'30단계를 모두 깼어요! 월요일에 열리는 새 지도는 1단계부터 30단계까지 한 단계씩 더 어려워져요.':'점수 '+fmt(me.S.score)+'점 · 지운 줄 '+me.S.lines+'개'}</p>${first?`<div class="earn"><i class="coin"></i>코인 ${prize(L)}개를 받았어요</div>`:''}<div class="stack">${end||old?'':`<button class="main" id="aNext">${L+1}단계로</button>`}<button id="aMap">지도 보기</button></div>`);
     if($('aNext'))$('aNext').onclick=()=>advStart(L+1,true);$('aMap').onclick=()=>openMap()},700)}
 function advFail(){const S=G.S,L=S.adv.L,me=G,can=!S.adv.cont;G.done=true;cancelDrag();$('play').classList.add('done');beep(220,.3);beep(165,.4,.18);store.set('advcur',null);
   const lose=()=>{sync();const d=today();d.games++;d.lines+=S.lines;saveRw()};
@@ -550,8 +561,8 @@ function advFail(){const S=G.S,L=S.adv.L,me=G,can=!S.adv.cont;G.done=true;cancel
 let mSel=1;
 function openMap(sel){closeSheet();G=null;show('map');mSel=sel||Math.min(prog()+1,LAST);drawMap()}
 function drawMap(){
-  const R=$('road'),W=R.clientWidth,H=R.clientHeight,n0=prog(),now=n0+1,wk=week();if(!W)return;if(mSel>now)mSel=now;$('mCoin').textContent=fmt(coins());
-  $('mSub').textContent=(n0>=LAST?'이번 주 지도를 모두 깼어요!':n0?`${LAST}단계 중 ${n0}단계 완료`:'30단계를 다 깨면 100코인')+' · '+(tOk?'새 지도까지 '+leftText():'월요일마다 새 지도');
+  const R=$('road'),W=R.clientWidth,H=R.clientHeight,n0=prog(),now=n0+1,wk=week();if(!W)return;if(mSel>now)mSel=now;$('mCoin').textContent=fmt(coins());$('mTtl').textContent=rw.adv.up?'모험 · 난이도 '+(rw.adv.up+1):'모험';
+  $('mSub').textContent=(n0>=LAST?'모두 깼어요! 다음 지도는 더 어려워져요':n0?`${LAST}단계 중 ${n0}단계 완료`:'30단계를 다 깨면 100코인')+' · '+(tOk?'새 지도까지 '+leftText():'월요일마다 새 지도');
   /* 아래에서 위로, 다섯 칸마다 방향을 바꿔 올라가는 길 */
   const pos=L=>{const y=Math.floor((L-1)/5),x=(L-1)%5;const col=(y%2)!==(wk&1)?4-x:x;return[W*(.1+.2*col),H-40-y*(H-100)/5-(wk>>1&1?(col%2?14:0):0)]},pts=a=>a.map(L=>pos(L).map(v=>v.toFixed(1)).join()).join(' '),all=Array.from({length:LAST},(_,i)=>i+1),line=(a,c)=>a.length>1?`<polyline points="${pts(a)}" fill="none" stroke="${c}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`:'';
   R.innerHTML='<svg aria-hidden="true">'+line(all,'var(--path)')+line(all.slice(0,Math.min(now,LAST)),'var(--acc)')+'</svg>';
