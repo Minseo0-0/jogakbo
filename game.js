@@ -212,7 +212,9 @@ $('nick').value=store.get('nick','');
 $('nick').oninput=e=>store.set('nick',e.target.value.trim());
 const nick=()=>$('nick').value.trim()||'이름 없음';
 const show=id=>{for(const s of['home','map','play'])$(s).hidden=s!==id;if(id==='home')home()};
-const sheet=h=>{$('card').innerHTML=h;$('sheet').hidden=false;$('card').scrollTop=0};
+/* 닫기는 모든 창에서 오른쪽 위 X. closeBtn을 어디에 적어도 맨 앞으로 옮겨서 내려도 따라옴 */
+const XB='<button id="xClose" class="xb" aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>',closeBtn=XB.replace('"xb"','"xb xtop"');
+const sheet=h=>{$('card').innerHTML=h.includes(closeBtn)?closeBtn+h.replace(closeBtn,''):h;$('sheet').hidden=false;$('card').scrollTop=0};
 const closeSheet=()=>{$('sheet').hidden=true;rkStop?.();rkStop=null;$('rk')?.remove()};
 const msg=t=>{const m=$('msg');if(m)m.textContent=t};
 const BASE=location.origin+location.pathname;
@@ -221,6 +223,39 @@ async function copy(t){try{await navigator.clipboard.writeText(t);msg('복사했
 const fair=r=>{const c=cut(r.code);return c===r.code?r:{...r,code:c,score:decode(c)?.score||0}};
 const shareRec=r0=>{const r=fair(r0);return send(r.name+'님의 조각보 기록 '+fmt(r.score)+'점! 같은 조각으로 도전해 보세요.',BASE+'#duel-'+r.code)};
 let ac;function beep(f,d=.09,at=0){if(!snd)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.13,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+/* ───────── 블록 모양마다 재질 소리. 파일 없이 바로 만들어 냄 ─────────
+   t: 음 [시작 음높이, 끝 음높이, 길이, 크기, 늦게 시작, 파형]   n: 부딪히고 스치는 소리 [음높이, 좁은 정도, 길이, 크기, 늦게 시작] */
+const SFX={
+  flat:{t:[[240,160,.09,.2]],n:[[1200,1,.04,.12]]},
+  jelly:{t:[[180,430,.16,.24,0,'sine'],[430,300,.1,.1,.15,'sine']]},
+  brick:{t:[[900,800,.035,.12],[1500,1400,.03,.1,.035]],n:[[3200,2,.025,.3],[2400,2,.02,.2,.035]]},
+  ice:{t:[[2400,2350,.13,.09,0,'sine'],[3700,3650,.1,.06,.02,'sine']],n:[[6000,1,.05,.16],[4500,3,.03,.12,.07]]},
+  gem:{t:[[1760,1760,.3,.09,0,'sine'],[2640,2640,.32,.07,.05,'sine'],[3520,3520,.36,.05,.1,'sine']]},
+  food:{n:[[2600,1.2,.04,.3],[1900,1.2,.04,.26,.055],[3000,1.2,.03,.2,.1]],t:[[260,200,.05,.1]]},
+  cakes:{n:[[480,.8,.13,.42]],t:[[880,900,.09,.1,.07,'sine']]},
+  face:{t:[[500,950,.1,.14],[950,760,.09,.1,.1]]},
+  fur:{n:[[700,.7,.17,.34],[1300,.7,.13,.18,.07]]},
+  wood:{t:[[430,400,.075,.26,0,'sine'],[1010,980,.04,.12,0,'sine']],n:[[1000,1.5,.03,.3]]},
+  ball:{t:[[3100,3080,.16,.09,0,'sine'],[4700,4680,.1,.05,0,'sine'],[3300,3280,.09,.05,.1,'sine'],[3450,3440,.06,.03,.16,'sine']],n:[[5000,2,.015,.14]]},
+  pixel:{t:[[660,660,.05,.06,0,'square'],[990,990,.08,.06,.05,'square']]},
+  choco:{n:[[2000,1.5,.03,.36],[3000,2,.02,.24,.04]],t:[[300,220,.06,.16]]},
+  zoo:{t:[[620,900,.09,.13],[900,520,.15,.12,.09]]},
+  key:{n:[[4200,1.5,.016,.34],[3000,2,.013,.2,.075]],t:[[190,150,.05,.26,0,'sine'],[260,240,.025,.1,.075,'sine']]},
+  yang:{t:[[165,110,.13,.3,0,'sine']],n:[[420,1,.06,.22]]},
+  dice:{t:[[1700,1650,.025,.13],[2050,2000,.02,.11,.06],[1550,1500,.02,.09,.11],[1850,1800,.02,.07,.15]],n:[[3500,2,.02,.24],[3900,2,.016,.2,.06],[3300,2,.015,.15,.11],[3600,2,.014,.11,.15]]},
+  glass:{t:[[2100,2095,.34,.1,0,'sine'],[3350,3340,.24,.06,0,'sine'],[5300,5290,.14,.03,0,'sine']],n:[[4200,2,.014,.14]]},
+  bub:{t:[[300,900,.06,.17,0,'sine'],[450,1300,.055,.13,.075,'sine'],[620,1700,.05,.1,.14,'sine']]},
+  gloss:{t:[[140,390,.11,.26,0,'sine'],[390,190,.13,.18,.1,'sine']]},
+  sugar:{n:[[7000,1.5,.018,.24],[6200,1.5,.016,.2,.028],[7600,1.5,.016,.2,.052],[5800,1.5,.018,.18,.08],[6900,1.5,.02,.14,.105]],t:[[520,430,.045,.1]]},
+  crys:{t:[[1568,1568,.4,.08,0,'sine'],[2093,2093,.42,.07,.05,'sine'],[3136,3136,.45,.05,.1,'sine'],[4186,4186,.5,.035,.15,'sine']]}};
+let hiss;
+function sfx(k,c,at=0,p=1,v=1){const S=SFX[k],T=c.currentTime+at,out=(d,g,t)=>{const a=c.createGain();a.gain.setValueAtTime(g*v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);a.connect(c.destination);return a};
+  for(const[f,e,d,g,w=0,o='triangle']of S.t||[]){const q=c.createOscillator(),t=T+w;q.type=o;q.frequency.setValueAtTime(f*p,t);q.frequency.exponentialRampToValueAtTime(e*p,t+d);q.connect(out(d,g,t));q.start(t);q.stop(t+d)}
+  for(const[f,Q,d,g,w=0]of S.n||[]){if(!hiss||hiss.sampleRate!==c.sampleRate){hiss=c.createBuffer(1,c.sampleRate/2,c.sampleRate);const h=hiss.getChannelData(0);for(let i=0;i<h.length;i++)h[i]=Math.random()*2-1}
+    const q=c.createBufferSource(),b=c.createBiquadFilter(),t=T+w;q.buffer=hiss;b.type='bandpass';b.frequency.value=f*p;b.Q.value=Q;q.connect(b).connect(out(d,g*1.6,t));q.start(t,Math.random()*.2);q.stop(t+d)}}
+/* 놓을 때는 한 번, 사거나 바꿀 때는 세 번 울려서 어떤 소리인지 들려줌 */
+function tap(k,show){if(!snd)return;if(!SFX[k]){beep(300);if(show){beep(380,.09,.16);beep(480,.12,.32)}return}
+  try{ac=ac||new AudioContext();if(show)[1,1.12,1.3].forEach((p,i)=>sfx(k,ac,i*.21,p,1.15));else sfx(k,ac,0,.94+Math.random()*.12)}catch(e){}}
 const warm=()=>{try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume().catch(()=>{})}catch(e){}};
 function sndUI(){$('sndOn').style.display=snd?'':'none';$('sndOff').style.display=snd?'none':''}
 $('bSnd').onclick=()=>{snd=!snd;store.set('snd',snd);sndUI()};sndUI();
@@ -470,7 +505,7 @@ function sweep(L){if(calm.matches)return;const s=boxOf().s;for(const l of L){con
 function put(slot,y,x){
   if(!G||G.done||busy||!G.S.tray[slot]||!fits(G.S.b,G.S.tray[slot],y,x))return false;
   const p=G.S.tray[slot],b=[...G.S.b];SHAPES[p.s].c.forEach(([a,c],i)=>b[(y+a)*8+x+c]=p.v[i]);
-  const n0=chests(G.S),r=place(G.S,slot,y*8+x),me=G,box=G.mode!=='adv'&&chests(G.S)>n0&&boxLeft()>=chests(G.S)*CHEST;sel=-1;paint(b.map(cls));beep(300);
+  const n0=chests(G.S),r=place(G.S,slot,y*8+x),me=G,box=G.mode!=='adv'&&chests(G.S)>n0&&boxLeft()>=chests(G.S)*CHEST;sel=-1;paint(b.map(cls));tap(rw.skin);
   /* 줄이 사라지는 동안에도 다음 조각을 바로 집을 수 있음 */
   if(r.lines){sweep(full(b));for(const q of r.cells){cells[q].classList.add('gone');shown[q]=''}
     for(let i=0;i<Math.min(r.lines+2,6);i++)beep(440*Math.pow(1.19,i+Math.min(G.S.streak,6)),.16,i*.06);
@@ -660,7 +695,6 @@ $('bResume').onclick=()=>{if(!resume(store.get('cur',null)))home()};
 $('bBack').onclick=()=>{
   if(G&&G.mode==='live'){sheet('<h2>대결을 그만둘까요?</h2><p>나가면 이 판은 여기서 끝나요.</p><div class="two"><button id="qNo" class="main">계속하기</button><button id="qYes">나가기</button></div>');$('qNo').onclick=closeSheet;$('qYes').onclick=()=>{Live.leave();G=null;closeSheet();show('home')};return}
   cancelDrag();saveCur();const a=G?.mode==='adv';G=null;if(a)openMap();else show('home')};
-const closeBtn='<button class="text" id="xClose" style="width:100%;margin-top:8px">닫기</button>';
 const bindClose=()=>$('xClose').onclick=()=>{Live.leave();closeSheet()};
 /* 숫자 코드도 초대 링크와 같은 방으로 이어진다 */
 const CODE='jogakbo-code--';
@@ -706,7 +740,7 @@ function openRw(keep){
   <p style="font-size:14px;margin-top:16px">코인은 줄 10개를 지울 때마다 열리는 보물상자에서 5개(하루 45개까지), 대결에서 이기면 5개(하루 3번까지)를 받아요. 모험은 단계마다 2개, 다섯 단계마다 7개, 30단계를 다 깨면 100개예요. 돈으로 살 수 없고, 꾸미기는 승부에 영향을 주지 않아요.</p>`;
   body.col=`<p style="margin:4px 0 12px">배경과 판, 버튼, 블록 색이 한꺼번에 바뀌어요.</p><div class="shop">${Object.entries(THEMES).map(([k,t])=>`<div><div class="pv" style="background:${t[2]}"><span style="background:${t[4]}"><span style="background:${t[5]};padding:3px;border-radius:5px" data-p="${rw.skin}" data-t="${k}"></span></span></div>${t[0]}${btn(k,rw.theme===k)}</div>`).join('')}</div>`;
   body.shp=`<div class="shop">${Object.entries(SKINS).sort((a,b)=>a[1][1]-b[1][1]).map(([k,t])=>`<div><div class="pv" style="background:var(--frame)"><span data-p="${k}"></span></div>${t[0]}${btn(k,rw.skin===k)}</div>`).join('')}</div>`;
-  sheet(`<div class="rwtop"><div class="bal"><h2>${TAB[rwTab]}</h2><div class="num"><i class="coin"></i> ${fmt(coins())}</div><button id="xClose" class="xb" aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  sheet(`<div class="rwtop"><div class="bal"><h2>${TAB[rwTab]}</h2><div class="num"><i class="coin"></i> ${fmt(coins())}</div>${XB}</div>
   <div class="tabs" role="tablist">${Object.entries(TAB).map(([k,t])=>`<button role="tab" data-tab="${k}" aria-selected="${k===rwTab}">${t}</button>`).join('')}</div><p id="msg" aria-live="polite"></p></div>
   <div role="tabpanel" aria-label="${TAB[rwTab]}">${body[rwTab]}</div>`);
   const pv=[...$('card').querySelectorAll('[data-p]')],draw1=e=>{const k=e.dataset.p,th=e.dataset.t||rw.theme,m=THEMES[e.dataset.t],set=PVS[k+th]??=bake(k,{},true,th);e.append(pieceCanvas(m?{s:9,v:[1,2,3,4]}:{s:3,v:k==='food'||k==='zoo'?[1,2,3]:[1,2,4]},m?28:38,0,set))};
@@ -718,8 +752,8 @@ function openRw(keep){
   if($('gGet'))$('gGet').onclick=()=>{sync();if(!giftReady())return openRw(true);const c=GIFT[n];rw.gift={last:dayKey(),n:n+1};rw.earned+=c;beep(660,.12);beep(880,.2,.1);done('코인 '+c+'개를 받았어요!')};
   $('card').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{sync();const m=MIS.find(q=>q[0]===b.dataset.m),t=today();if(!tOk||t[m[0]]<m[2]||t.got.includes(m[0]))return openRw(true);t.got.push(m[0]);rw.earned+=m[3];beep(660,.12);beep(880,.2,.1);done('코인 '+m[3]+'개를 받았어요!')});
   const wear=k=>{if(THEMES[k]){rw.theme=k;applyTheme()}else rw.skin=k;bake(rw.skin);redraw()};
-  $('card').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{wear(b.dataset.u);done('바꿨어요.')});
-  $('card').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{sync();const k=b.dataset.b,l=rw.own.includes(k)?0:price(k)-coins();if(l>0){msg('코인이 '+l+'개 더 필요해요.');return}if(!rw.own.includes(k))rw.own.push(k);wear(k);beep(660,.12);beep(990,.25,.1);done((THEMES[k]||SKINS[k])[0]+'을(를) 열었어요!')});
+  $('card').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const k=b.dataset.u;wear(k);if(SKINS[k])tap(k,true);done('바꿨어요.')});
+  $('card').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{sync();const k=b.dataset.b,l=rw.own.includes(k)?0:price(k)-coins();if(l>0){msg('코인이 '+l+'개 더 필요해요.');return}if(!rw.own.includes(k))rw.own.push(k);wear(k);if(SKINS[k])tap(k,true);else{beep(660,.12);beep(990,.25,.1)}done((THEMES[k]||SKINS[k])[0]+'을(를) 열었어요!')});
 }
 $('bRw').onclick=()=>{rwTab='rw';openRw()};
 
