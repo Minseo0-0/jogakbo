@@ -558,18 +558,18 @@ $('tray').addEventListener('pointerdown',e=>{
   let el=e.target.closest('.slot');if(!el||!G.S.tray[el.dataset.i]){let m=70;el=null;for(const q of $('tray').children){if(!q.firstElementChild)continue;const b=q.firstElementChild.getBoundingClientRect(),t=Math.max(b.left-e.clientX,e.clientX-b.right,0);if(t<m){m=t;el=q}}}
   if(!el)return;const i=+el.dataset.i,p=G.S.tray[i];
   e.preventDefault();const sl=getSelection();if(sl&&sl.rangeCount)sl.removeAllRanges();const z=boxOf(),q=SHAPES[p.s],m=e.pointerType==='mouse',w=q.wd*z.s,h=q.h*z.s;
-  drag={i,p,id:e.pointerId,z,w,h,k:m?1.2:1.7,go:false,x0:e.clientX,y0:e.clientY,ox:e.clientX-w/2,oy:m?e.clientY-h/2:e.clientY-h-46,c:-9,r:-9,el:$('fly')};
+  drag={i,p,id:e.pointerId,z,w,h,k:m?1:1.45,m,go:false,x0:e.clientX,y0:e.clientY,ox:e.clientX-w/2,oy:m?e.clientY-h/2:e.clientY-h-46,c:-9,r:-9,el:$('fly')};
   $('fly').replaceChildren(pieceCanvas(p,z.s,.14));$('fly').hidden=false;el.firstElementChild.style.opacity=.15;sel=-1;moveDrag(e);
 });
-/* 손가락보다 1.7배(마우스는 1.2배) 멀리 움직여 조금만 밀어도 닿고, 판 밖으로는 새지 않음 */
+/* 마우스는 커서 바로 아래에 그대로 붙어 다님. 손가락은 1.45배 멀리 움직여 조금만 밀어도 닿음. 판 밖으로는 새지 않음 */
 function moveDrag(e){
   const d=drag,z=d.z,lim=z.s*.3,at=v=>[Math.max(z.x-lim,Math.min(z.x+8*z.s-d.w+lim,d.ox+(v.clientX-d.x0)*d.k)),Math.max(z.y-lim,d.oy+(v.clientY-d.y0)*d.k)],[x,y]=at(e);
   /* 보이는 조각은 브라우저가 예측한 다음 위치에 그려 화면 지연을 줄이고, 놓을 자리는 실제 위치로 정함 */
-  const f=e.type==='pointermove'&&e.getPredictedEvents?.()[0],[vx,vy]=f?at(f):[x,y];d.el.style.transform='translate3d('+vx+'px,'+vy+'px,0)';
+  const f=!d.m&&e.type==='pointermove'&&e.getPredictedEvents?.()[0],[vx,vy]=f?at(f):[x,y];d.el.style.transform='translate3d('+vx+'px,'+vy+'px,0)';
   /* 누르기만 했을 때는 놓지 않음 */
   if(!d.go){if(Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<10)return;d.go=true}
-  /* 가장 가까운 놓을 수 있는 자리로 붙음 */
-  const fx=(x-z.x)/z.s,fy=(y-z.y)/z.s;let c=-9,r=-9,m=1.35;
+  /* 블록이 보이는 자리에서 한 칸 안에 있는, 가장 가까운 놓을 수 있는 자리로 붙음 */
+  const fx=(x-z.x)/z.s,fy=(y-z.y)/z.s;let c=-9,r=-9,m=.95;
   const ya=Math.floor(fy)-1,xa=Math.floor(fx)-1;for(let a=ya;a<ya+4;a++)for(let b=xa;b<xa+4;b++){const t=Math.hypot(a-fy,b-fx);if(t<m&&fits(G.S.b,d.p,a,b)){m=t;r=a;c=b}}
   if(c!==d.c||r!==d.r){d.c=c;d.r=r;preview(d.i,r,c)}
 }
