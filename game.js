@@ -344,10 +344,14 @@ const ART={
   brick(g,c,ci,u){g.fillStyle=c;g.fillRect(0,0,112,112);u.poly(tone(c,.35),[0,0],[112,0],[107,5],[5,5],[5,107],[0,112]);u.poly(tone(c,-.32),[112,0],[112,112],[0,112],[5,107],[107,107],[107,5]);g.fillStyle=c;g.fillRect(5,5,102,102);
     const s=g.createRadialGradient(66,68,20,66,68,44);s.addColorStop(0,tone(c,-.5));s.addColorStop(1,c);g.fillStyle=s;g.beginPath();g.arc(65,67,42,0,7);g.fill();
     u.dot(56,56,32,tone(c,.45));u.dot(57.5,57.5,31,tone(c,-.18));const l=g.createLinearGradient(30,30,80,84);l.addColorStop(0,tone(c,.26));l.addColorStop(1,tone(c,.04));u.dot(56.5,56.5,29,l)},
-  gem(g,c,ci,u){g.fillStyle=tone(c,-.42);g.fillRect(0,0,112,112);const O=[[34,5],[78,5],[107,34],[107,78],[78,107],[34,107],[5,78],[5,34]],I=[[42,28],[70,28],[84,42],[84,70],[70,84],[42,84],[28,70],[28,42]],T=[.62,.34,.02,-.2,-.36,-.24,.08,.44];
-    O.forEach((o,i)=>{const n=(i+1)%8,m=[(o[0]+O[n][0])/2,(o[1]+O[n][1])/2];u.poly(tone(c,T[i]),o,O[n],I[n],I[i]);u.poly(tone(c,Math.min(.8,T[i]+.16)),m,I[n],I[i])});
-    const l=g.createLinearGradient(28,28,84,84);l.addColorStop(0,tone(c,.55));l.addColorStop(.5,tone(c,.12));l.addColorStop(1,tone(c,-.08));u.poly(l,...I);u.poly('#ffffff6b',[42,28],[60,28],[28,60],[28,42]);
-    g.fillStyle='#fff';g.beginPath();for(let i=0;i<8;i++){const r=i%2?3:13,a=i*Math.PI/4;g.lineTo(84+r*Math.sin(a),26-r*Math.cos(a))}g.fill()},
+  /* 보석: 네모 칸 전체를 깎은 면으로 채움. 바깥 여덟 면(네 변 + 네 모서리)과 가운데 큰 면 */
+  gem(g,c,ci,u){g.fillStyle=c;g.fillRect(0,0,112,112);
+    const O=[[34,0],[78,0],[112,34],[112,78],[78,112],[34,112],[0,78],[0,34]],I=[[40,25],[72,25],[87,40],[87,72],[72,87],[40,87],[25,72],[25,40]],K={1:[112,0],3:[112,112],5:[0,112],7:[0,0]},T=[.6,.3,-.04,-.26,-.4,-.26,.1,.46];
+    O.forEach((o,i)=>{const n=(i+1)%8,k=K[i],t=T[i],m=k?[(k[0]*3+112-k[0])/4,(k[1]*3+112-k[1])/4]:[(o[0]+O[n][0])/2,(o[1]+O[n][1])/2];
+      if(k){u.poly(tone(c,t+.1),o,k,I[i]);u.poly(tone(c,t-.08),k,O[n],I[n]);u.poly(tone(c,Math.min(.8,t+.24)),k,I[n],I[i])}
+      else{u.poly(tone(c,t),o,O[n],I[n],I[i]);u.poly(tone(c,Math.min(.8,t+.17)),m,I[n],I[i])}});
+    const l=g.createLinearGradient(25,25,87,87);l.addColorStop(0,tone(c,.55));l.addColorStop(.5,tone(c,.12));l.addColorStop(1,tone(c,-.08));u.poly(l,...I);u.poly('#ffffff6b',[40,25],[60,25],[25,60],[25,40]);u.poly('#ffffff2e',[70,25],[72,25],[80,33],[33,80],[25,72],[25,70]);
+    g.fillStyle='#fff';g.beginPath();for(let i=0;i<8;i++){const r=i%2?3:14,a=i*Math.PI/4;g.lineTo(88+r*Math.sin(a),24-r*Math.cos(a))}g.fill()},
   food(g,c,ci,u){const d=tone(c,-.3),li=tone(c,.4),R=(x,y,w,h,r,f)=>{g.fillStyle=f;g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);g.fill()};
     const plate=()=>{base(g,c);g.translate(56,56);g.scale(.88,.88);g.translate(-56,-56)};
     if(ci===0){ /* 도넛 */plate();u.dot(56,58,53,'#a8672f');u.dot(56,56,52,'#dca261');g.fillStyle=c;g.beginPath();for(let i=0;i<=48;i++){const a=i/48*6.2832,r=45+2.6*Math.sin(a*7);g.lineTo(56+r*Math.cos(a),54+r*Math.sin(a))}g.fill();g.strokeStyle='#ffffff73';g.lineWidth=6;g.lineCap='round';g.beginPath();g.arc(56,54,37,3.5,4.6);g.stroke();
