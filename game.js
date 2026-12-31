@@ -135,7 +135,8 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('jogakbo.'+k))?
 const newSeed=()=>Math.floor(Math.random()*4294967296)|0;
 let hist=store.get('hist',[]),snd=store.get('snd',true),G=null,sel=-1,cur=[3,3],busy=false,drag=null;
 /* ───────── 리워드: 코인은 번 합계 - 산 물건 값. 꾸미기만 바뀌고 승부에는 영향 없음 ───────── */
-const THEMES={coral:['양피지',0,'#e2d5bb','#e2d5bb','#1f2d4c','#435a86','#bfae88'],sky:['파우더 블루',150,'#bccbe6','#bccbe6','#1f2d4c','#435a86','#8fa3c9'],mint:['살구',250,'#efb796','#efb796','#1f2d4c','#435a86','#cd8a63'],berry:['흰 리넨',400,'#f6f0e2','#f6f0e2','#4a2115','#7a4231','#d5c8ab'],lav:['올리브',600,'#cdc89f','#cdc89f','#2f301b','#575a35','#a49e70']};
+/* 배경만 바꾸던 상품은 뺐다. 샀던 사람은 own에서 빠지면서 코인을 그대로 돌려받는다 */
+const THEMES={coral:['기본',0,'#e2d5bb','#e2d5bb','#1f2d4c','#435a86','#bfae88']};
 /* 컬러 조합: [이름, 값, 바탕, 바탕, 글자·판 테두리, 판, 판 그림자, {주 버튼, 그 그림자, 그 글자, 대결 버튼, 그 그림자, 그 글자, 블록 다섯 색}] */
 const MIX={blck:['올블랙',200,'#0a0a0b','#0a0a0b','#000000','#17171a','#2b2b30',{acc:'#3d3d44',accl:'#1d1d21',act:'#ffffff',cob:'#26262b',cobl:'#101013',cot:'#ffffff',blk:'#55555d #d0d0d6 #85858e #3f3f46 #a9a9b2'.split(' '),v:{plum:'#f1f1f3',cream:'#161618',sand:'#2a2a2f',paper:'#222226',sdl:'#0c0c0e',lock:'#4a4a52',inp:'#222226',line:'#ffffff2e',ph:'#ffffff8c',glass:'#ffffff1f',path:'#ffffff2e',veil:'#000000b8'}}],
 whit:['올화이트',200,'#ffffff','#ffffff','#adadb8','#cfcfd7','#d9d9df',{acc:'#3b3b40',accl:'#1f1f23',act:'#ffffff',cob:'#6d6d77',cobl:'#4c4c54',cot:'#ffffff',blk:'#9a9aa8 #ffffff #b9b9c6 #7d7d8c #e6e6ee'.split(' '),v:{plum:'#3b3b40',ft:'#3b3b40',cream:'#f7f7f9',sand:'#e6e6eb',sdl:'#c4c4cc',lock:'#8f8f9a'}}],
@@ -611,11 +612,10 @@ function openRw(keep){
   <button class="main" id="gGet" style="width:100%;margin-top:10px"${rdy?'':' disabled'}>${rdy?'오늘 선물 받기':tOk?'내일 또 받을 수 있어요':'인터넷에 연결되면 받을 수 있어요'}</button>
   <h3>오늘의 미션</h3>${MIS.map(([k,t,m,c])=>`<div class="mis"><div>${t}<small>${Math.min(d[k],m)}/${m}</small></div><button data-m="${k}" class="${d[k]>=m&&!d.got.includes(k)?'main':''}"${d[k]>=m&&!d.got.includes(k)?'':' disabled'}>${d.got.includes(k)?'받았어요':'<i class="coin"></i> '+c}</button></div>`).join('')}
   <p id="msg" aria-live="polite"></p>
-  <h3>컬러 조합</h3><p style="margin:0 0 10px">배경과 판, 버튼, 블록 색이 한꺼번에 바뀌어요.</p><div class="shop">${Object.entries(MIX).map(([k,t])=>`<div><div class="pv" style="background:${t[2]}"><span style="background:${t[4]}"><span style="background:${t[5]};padding:3px;border-radius:5px" data-p="${rw.skin}" data-t="${k}"></span></span></div>${t[0]}${btn(k,rw.theme===k)}</div>`).join('')}</div>
-  <h3>배경</h3><div class="shop">${Object.entries(THEMES).filter(([k])=>!MIX[k]).map(([k,t])=>`<div><div class="pv" style="background:linear-gradient(${t[2]},${t[3]})"><span style="background:${t[4]}" data-p="${rw.skin}" data-t="${k}"></span></div>${t[0]}${btn(k,rw.theme===k)}</div>`).join('')}</div>
+  <h3>색상</h3><p style="margin:0 0 10px">배경과 판, 버튼, 블록 색이 한꺼번에 바뀌어요.</p><div class="shop">${Object.entries(THEMES).map(([k,t])=>`<div><div class="pv" style="background:${t[2]}"><span style="background:${t[4]}"><span style="background:${t[5]};padding:3px;border-radius:5px" data-p="${rw.skin}" data-t="${k}"></span></span></div>${t[0]}${btn(k,rw.theme===k)}</div>`).join('')}</div>
   <h3>블록 모양</h3><div class="shop">${Object.entries(SKINS).map(([k,t])=>`<div><div class="pv" style="background:var(--frame)"><span data-p="${k}"></span></div>${t[0]}${btn(k,rw.skin===k)}</div>`).join('')}</div>
   <p style="font-size:14px;margin-top:16px">코인은 줄 10개를 지울 때마다 열리는 보물상자에서 5개(하루 45개까지), 대결에서 이기면 5개(하루 3번까지)를 받아요. 모험은 단계마다 2개, 다섯 단계마다 7개, 30단계를 다 깨면 100개예요. 돈으로 살 수 없고, 꾸미기는 승부에 영향을 주지 않아요.</p>${closeBtn}`);
-  $('card').querySelectorAll('[data-p]').forEach(e=>{const k=e.dataset.p,th=e.dataset.t||rw.theme,m=MIX[e.dataset.t],set=PVS[k+th]??=bake(k,{},true,th);e.append(pieceCanvas(m?{s:9,v:[1,2,3,4]}:{s:3,v:k==='food'||k==='zoo'?[1,2,3]:[1,2,4]},m?28:e.dataset.t?30:38,0,set))});
+  $('card').querySelectorAll('[data-p]').forEach(e=>{const k=e.dataset.p,th=e.dataset.t||rw.theme,m=THEMES[e.dataset.t],set=PVS[k+th]??=bake(k,{},true,th);e.append(pieceCanvas(m?{s:9,v:[1,2,3,4]}:{s:3,v:k==='food'||k==='zoo'?[1,2,3]:[1,2,4]},m?28:38,0,set))});
   if(keep)$('card').scrollTop=top;bindClose();const x=$('xClose').onclick;$('xClose').onclick=()=>{x();home()};
   const done=t=>{saveRw();home();openRw(true);msg(t)};
   $('gGet').onclick=()=>{sync();if(!giftReady())return openRw(true);const c=GIFT[n];rw.gift={last:dayKey(),n:n+1};rw.earned+=c;beep(660,.12);beep(880,.2,.1);done('코인 '+c+'개를 받았어요!')};
