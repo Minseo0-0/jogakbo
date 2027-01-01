@@ -19,14 +19,15 @@ function deal(seed,k,v,h=0){const r=rng(seed^Math.imul(k+1,0x9E3779B1)),left=h?F
 /* v7~9: 하트와 번개가 없는 규칙. v7 혼자 하기, v8 v7 기록과의 대결, v9 1:1 대결과 모험. v4~6은 옛 기록을 다시 계산할 때만 씀 */
 const newGame=(seed,v=9)=>({v,lv:1,goal:5,seed,k:0,tray:deal(seed,0,v),b:Array(64).fill(0),score:0,streak:0,btn:0,flw:0,lines:0,moves:[],fx:[]});
 /* ───────── 모험: 단계마다 판 모양과 모을 개수가 정해져 있음 ───────── */
-const LAST=30,PAT=['c0c0000000000303','0018187e7e181800','e7818100008181e7','183c7e1818180000','4444440000222222','00000000a5bd7e7e','80c0e0f000000000','667e7e3c18000000','00666600423c0000','a500a50000a500a5','0018244242241800','0042241818244200','00000000eebbdd77','81c37e5a7e3c0000','cc66330000cc6633'];
+const LAST=100,PAT=['c0c0000000000303','0018187e7e181800','e7818100008181e7','183c7e1818180000','4444440000222222','00000000a5bd7e7e','80c0e0f000000000','667e7e3c18000000','00666600423c0000','a500a50000a500a5','0018244242241800','0042241818244200','00000000eebbdd77','81c37e5a7e3c0000','cc66330000cc6633'];
 /* 단계 목표: 지울 줄 수 */
-const NEED0=4,NEEDK=.6;
+/* 30단계까지는 단계마다 .6줄씩, 그 뒤로는 천천히 .15줄씩 늘어남 (한 판이 너무 길어지지 않게) */
+const NEED0=4,NEEDK=.6,needOf=L=>NEED0+(Math.min(L,30)-1)*NEEDK+Math.max(0,L-30)*.15;
 /* 매주 월요일에 새 지도: 주 번호로 판 모양, 뒤집기, 색, 길이 바뀌고 모두에게 같은 지도가 나옴 */
-/* up: 30단계를 모두 깬 주마다 1씩 쌓이는 난이도. 모든 단계에서 지울 줄이 그만큼 늘어남 */
+/* up: 모든 단계를 모두 깬 주마다 1씩 쌓이는 난이도. 모든 단계에서 지울 줄이 그만큼 늘어남 */
 function level(L,w=week(),up=0){
-  const r=rng(L*7919+w*104729+13),i=(L-1)%PAT.length,late=L>PAT.length,flip=late!==!!(w>>1&1),mir=w&1,hx=PAT[Math.floor(i/3)*3+(i+w+(late?1:0))%3].match(/../g).map(h=>parseInt(h,16));if(flip)hx.reverse();
-  const need=[Math.round(NEED0+(L-1)*NEEDK)+(L%5?0:2)+Math.min(up,20)],c1=1+(L+w)%5,c2=1+(L+w+2)%5,b=[];
+  const r=rng(L*7919+w*104729+13),i=(L-1)%PAT.length,lap=Math.floor((L-1)/PAT.length),flip=(lap&1)!==(w>>1&1),mir=(w^lap>>1)&1,hx=PAT[Math.floor(i/3)*3+(i+w+lap)%3].match(/../g).map(h=>parseInt(h,16));if(flip)hx.reverse();
+  const need=[Math.round(needOf(L))+(L%5?0:2)+Math.min(up,20)],c1=1+(L+w)%5,c2=1+(L+w+2)%5,b=[];
   hx.forEach((h,y)=>{for(let x=0;x<8;x++){let v=0;if(h>>(mir?x:7-x)&1){v=(y+(flip?x:0))%4<2?c1:c2}b.push(v)}});
   return{need,b}}
 /* 되도록 셋 중 둘, 적어도 하나는 놓을 수 있게 */
@@ -669,12 +670,12 @@ const Live={room:null,lob:null,ready:null,st:null,off:null,tick:0,
 };
 
 /* ───────── 모험 진행과 단계 지도 ───────── */
-const prize=L=>L===LAST?100:L%5?2:7,CONT=50;
+const prize=L=>L===LAST?100:L%50===0?50:L%5?2:7,CONT=50;
 const goodSave=(c,L)=>L<=prog()+1&&c&&c.adv&&c.adv.w===week()&&c.adv.L===L&&Array.isArray(c.b)&&c.b.length===64&&Array.isArray(c.tray)&&c.tray.length===3&&c.tray.every(p=>!p||SHAPES[p.s]&&p.v?.length===SHAPES[p.s].c.length)&&c.adv.need?.length===1;
 function advStart(L,fresh){week();if(rw.adv.d!==dayNo()){rw.adv.d=dayNo();writeRw()}const c=store.get('advcur',null);begin('adv',1);G.S=!fresh&&goodSave(c,L)?c:advNew(L,rw.adv.up);$('mode').textContent=L+'단계';draw();check()}
 function advDone(){G.done=true;cancelDrag();saveCur();$('play').classList.add('done');sync();const d=today();d.games++;d.lines+=G.S.lines}
 function advWin(){const L=G.S.adv.L,me=G;advDone();const old=G.S.adv.w!==week(),first=!old&&L===prog()+1;if(first){rw.adv={...rw.adv,w:week(),n:L};rw.earned+=prize(L)}saveRw();drawInfo();[523,659,784,1047].forEach((f,i)=>beep(f,.2,i*.09));
-  setTimeout(()=>{if(G!==me)return;const end=L===LAST;sheet(`<h2>${L}단계를 깼어요!</h2><p>${old?'그사이 새 지도가 열렸어요. 새 지도에서 1단계부터 시작해요.':end?'30단계를 모두 깼어요! 월요일에 열리는 새 지도는 1단계부터 30단계까지 한 단계씩 더 어려워져요.':'점수 '+fmt(me.S.score)+'점 · 지운 줄 '+me.S.lines+'개'}</p>${first?`<div class="earn"><i class="coin"></i>코인 ${prize(L)}개를 받았어요</div>`:''}<div class="stack">${end||old?'':`<button class="main" id="aNext">${L+1}단계로</button>`}<button id="aMap">지도 보기</button></div>`);
+  setTimeout(()=>{if(G!==me)return;const end=L===LAST;sheet(`<h2>${L}단계를 깼어요!</h2><p>${old?'그사이 새 지도가 열렸어요. 새 지도에서 1단계부터 시작해요.':end?LAST+'단계를 모두 깼어요! 월요일에 열리는 새 지도는 1단계부터 '+LAST+'단계까지 한 단계씩 더 어려워져요.':'점수 '+fmt(me.S.score)+'점 · 지운 줄 '+me.S.lines+'개'}</p>${first?`<div class="earn"><i class="coin"></i>코인 ${prize(L)}개를 받았어요</div>`:''}<div class="stack">${end||old?'':`<button class="main" id="aNext">${L+1}단계로</button>`}<button id="aMap">지도 보기</button></div>`);
     if($('aNext'))$('aNext').onclick=()=>advStart(L+1,true);$('aMap').onclick=()=>openMap()},700)}
 function advFail(){const S=G.S,L=S.adv.L,me=G,can=!S.adv.cont;G.done=true;cancelDrag();$('play').classList.add('done');beep(220,.3);beep(165,.4,.18);store.set('advcur',null);
   const lose=()=>{sync();const d=today();d.games++;d.lines+=S.lines;saveRw()};
@@ -683,22 +684,24 @@ function advFail(){const S=G.S,L=S.adv.L,me=G,can=!S.adv.cont;G.done=true;cancel
     if(can&&ok)$('aCont').onclick=()=>{sync();if(coins()<CONT||!G||G.S!==S||!G.done||S.adv.cont)return;rw.spent+=CONT;saveRw();S.adv.cont=true;S.tray=advSmall(S);G.done=false;$('play').classList.remove('done');closeSheet();draw();saveCur()};
     $('aRe').onclick=()=>{lose();advStart(L,true)};$('aMap').onclick=()=>{lose();openMap()}},700)}
 let mSel=1;
-function openMap(sel){closeSheet();G=null;show('map');mSel=sel||Math.min(prog()+1,LAST);drawMap()}
-function drawMap(){
-  const R=$('road'),W=R.clientWidth,H=R.clientHeight,n0=prog(),now=n0+1,wk=week();if(!W)return;if(mSel>now)mSel=now;$('mCoin').textContent=fmt(coins());$('mTtl').textContent=rw.adv.up?'모험 · 난이도 '+(rw.adv.up+1):'모험';
-  $('mSub').textContent=(n0>=LAST?'모두 깼어요! 다음 지도는 더 어려워져요':n0?`${LAST}단계 중 ${n0}단계 완료`:'30단계를 다 깨면 100코인')+' · '+(tOk?'새 지도까지 '+leftText():'월요일마다 새 지도');
+function openMap(sel){closeSheet();G=null;show('map');mSel=sel||Math.min(prog()+1,LAST);drawMap(true)}
+/* 지도는 위아래로 밀어 봄. aim이면 지금 고른 단계가 보이는 곳으로 */
+function drawMap(aim){
+  const R=$('road'),W=R.clientWidth,GAP=86,H=(LAST/5-1)*GAP+112,top0=R.scrollTop,n0=prog(),now=n0+1,wk=week();if(!W)return;if(mSel>now)mSel=now;$('mCoin').textContent=fmt(coins());$('mTtl').textContent=rw.adv.up?'모험 · 난이도 '+(rw.adv.up+1):'모험';
+  $('mSub').textContent=(n0>=LAST?'모두 깼어요!':n0?`${n0}/${LAST}단계 완료`:LAST+'단계를 다 깨면 100코인')+' · '+(tOk?'새 지도까지 '+leftText():'월요일마다 새 지도');
   /* 아래에서 위로, 다섯 칸마다 방향을 바꿔 올라가는 길 */
-  const pos=L=>{const y=Math.floor((L-1)/5),x=(L-1)%5;const col=(y%2)!==(wk&1)?4-x:x;return[W*(.1+.2*col),H-40-y*(H-100)/5-(wk>>1&1?(col%2?14:0):0)]},pts=a=>a.map(L=>pos(L).map(v=>v.toFixed(1)).join()).join(' '),all=Array.from({length:LAST},(_,i)=>i+1),line=(a,c)=>a.length>1?`<polyline points="${pts(a)}" fill="none" stroke="${c}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`:'';
-  R.innerHTML='<svg aria-hidden="true">'+line(all,'var(--path)')+line(all.slice(0,Math.min(now,LAST)),'var(--acc)')+'</svg>';
+  const pos=L=>{const y=Math.floor((L-1)/5),x=(L-1)%5;const col=(y%2)!==(wk&1)?4-x:x;return[W*(.1+.2*col),H-44-y*GAP-(wk>>1&1?(col%2?14:0):0)]},pts=a=>a.map(L=>pos(L).map(v=>v.toFixed(1)).join()).join(' '),all=Array.from({length:LAST},(_,i)=>i+1),line=(a,c)=>a.length>1?`<polyline points="${pts(a)}" fill="none" stroke="${c}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`:'';
+  R.innerHTML='<svg aria-hidden="true" style="height:'+H+'px">'+line(all,'var(--path)')+line(all.slice(0,Math.min(now,LAST)),'var(--acc)')+'</svg>';
   const face=bake('face',{},true);
   for(const L of all){const e=document.createElement('button'),t=document.createElement('span'),[x,y]=pos(L),done=L<now;t.textContent=L;e.style.left=x+'px';e.style.top=y+'px';e.className=(done?'':L===now?'now':'lock')+(!done&&L%5===0?' gift':'')+(L===mSel&&done?' on':'');
     e.setAttribute('aria-label',L+'단계'+(done?', 깼어요':L===now?', 지금 할 단계':', 잠김'));if(done||L===now)e.append(pieceCanvas({s:0,v:[done?[3,4,2][(Math.floor((L-1)/5)+wk)%2+(wk%3===2?1:0)]:1]},done?52:62,0,done?SPR:face));else e.disabled=true;
     e.append(t);e.onclick=()=>{mSel=L;if(L===now)go();else drawMap()};R.append(e)}
+  R.scrollTop=aim?pos(mSel)[1]-R.clientHeight*.6:top0;
   const c=store.get('advcur',null);$('mGo').textContent=mSel+'단계 '+(goodSave(c,mSel)?'이어하기':mSel<now?'다시 하기':'시작');
 }
 const go=()=>advStart(mSel);
 $('mGo').onclick=go;$('mBack').onclick=()=>show('home');$('bAdv').onclick=()=>openMap();
-new ResizeObserver(()=>{if(!$('map').hidden)drawMap()}).observe($('road'));
+new ResizeObserver(()=>{if(!$('map').hidden)drawMap(true)}).observe($('road'));
 
 /* 첫 화면: 표정 있는 블록들이 굴러다니는 그림. [모양, 색, 가로%, 세로%, 기울기, 크기, 얼굴 칸] */
 const HERO=[[9,4,9,21,-14,.8,0],[3,2,84,13,12,.72,1],[33,5,15,78,9,.86,2],[29,1,87,82,-10,.86,1],[25,3,76,43,8,.94,2],[17,1,27,50,-7,.94,2],[0,2,53,13,20,.7,0],[0,4,52,86,-16,.8,0]];
@@ -758,7 +761,7 @@ function openRw(keep){
   body.rw=`<h3>출석 선물</h3><div class="week">${GIFT.map((c,i)=>`<div class="${i<got?'got':rdy&&i===n?'now':''}">${i+1}일<b>${c}</b></div>`).join('')}</div>
   <button class="main" id="gGet" style="width:100%;margin-top:10px"${rdy?'':' disabled'}>${rdy?'오늘 선물 받기':tOk?'내일 또 받을 수 있어요':'인터넷에 연결되면 받을 수 있어요'}</button>
   <h3>오늘의 미션</h3>${MIS.map(([k,t,m,c])=>`<div class="mis"><div>${t}<small>${Math.min(d[k],m)}/${m}</small></div><button data-m="${k}" class="${d[k]>=m&&!d.got.includes(k)?'main':''}"${d[k]>=m&&!d.got.includes(k)?'':' disabled'}>${d.got.includes(k)?'받았어요':'<i class="coin"></i> '+c}</button></div>`).join('')}
-  <p style="font-size:14px;margin-top:16px">코인은 줄 10개를 지울 때마다 열리는 보물상자에서 5개(하루 45개까지), 대결에서 이기면 5개(하루 3번까지)를 받아요. 모험은 단계마다 2개, 다섯 단계마다 7개, 30단계를 다 깨면 100개예요. 돈으로 살 수 없고, 꾸미기는 승부에 영향을 주지 않아요.</p>`;
+  <p style="font-size:14px;margin-top:16px">코인은 줄 10개를 지울 때마다 열리는 보물상자에서 5개(하루 45개까지), 대결에서 이기면 5개(하루 3번까지)를 받아요. 모험은 단계마다 2개, 다섯 단계마다 7개, 50단계에서 50개, 100단계를 다 깨면 100개예요. 돈으로 살 수 없고, 꾸미기는 승부에 영향을 주지 않아요.</p>`;
   body.col=`<p style="margin:4px 0 12px">배경과 판, 버튼, 블록 색이 한꺼번에 바뀌어요.</p><div class="shop">${Object.entries(THEMES).map(([k,t])=>`<div><div class="pv" style="background:${t[2]}"><span style="background:${t[4]}"><span style="background:${t[5]};padding:3px;border-radius:5px" data-p="${rw.skin}" data-t="${k}"></span></span></div>${t[0]}${btn(k,rw.theme===k)}</div>`).join('')}</div>`;
   body.shp=`<div class="shop">${Object.entries(SKINS).sort((a,b)=>a[1][1]-b[1][1]).map(([k,t])=>`<div><div class="pv" style="background:var(--frame)"><span data-p="${k}"></span></div>${t[0]}${btn(k,rw.skin===k)}</div>`).join('')}</div>`;
   sheet(`<div class="rwtop"><div class="bal"><h2>${TAB[rwTab]}</h2><div class="num"><i class="coin"></i> ${fmt(coins())}</div>${XB}</div>
