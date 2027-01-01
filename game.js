@@ -228,6 +228,7 @@ let ac;function beep(f,d=.09,at=0){if(!snd)return;try{ac=ac||new AudioContext();
 /* ───────── 블록 모양마다 재질 소리. 파일 없이 바로 만들어 냄 ─────────
    t: 음 [시작 음높이, 끝 음높이, 길이, 크기, 늦게 시작, 파형]   n: 부딪히고 스치는 소리 [음높이, 좁은 정도, 길이, 크기, 늦게 시작] */
 const SFX={
+  bevel:{t:[[300,300,.09,.13]]},
   flat:{t:[[240,160,.09,.2]],n:[[1200,1,.04,.12]]},
   jelly:{t:[[180,430,.16,.24,0,'sine'],[430,300,.1,.1,.15,'sine']]},
   brick:{t:[[900,800,.035,.12],[1500,1400,.03,.1,.035]],n:[[3200,2,.025,.3],[2400,2,.02,.2,.035]]},
@@ -250,20 +251,22 @@ const SFX={
   gloss:{t:[[140,390,.11,.26,0,'sine'],[390,190,.13,.18,.1,'sine']]},
   sugar:{n:[[7000,1.5,.018,.24],[6200,1.5,.016,.2,.028],[7600,1.5,.016,.2,.052],[5800,1.5,.018,.18,.08],[6900,1.5,.02,.14,.105]],t:[[520,430,.045,.1]]},
   crys:{t:[[1568,1568,.4,.08,0,'sine'],[2093,2093,.42,.07,.05,'sine'],[3136,3136,.45,.05,.1,'sine'],[4186,4186,.5,.035,.15,'sine']]}};
+/* 소리 크기 맞춤: 귀에 들리는 크기를 재서(0.125초 평균, 높은음·낮은음 보정) 모든 모양이 같게 들리도록 구한 배율. 소리를 바꾸면 다시 재야 함 */
+const LV={bevel:3.65,flat:2.68,jelly:1.67,brick:2.26,ice:1.35,gem:.921,food:1.77,cakes:1.72,face:1.94,fur:1.46,wood:1.3,ball:1.36,pixel:2.63,choco:2.18,zoo:1.63,key:1.97,yang:1.67,dice:2.2,glass:.894,bub:2.03,gloss:1.33,sugar:2.02,crys:.895};
 let hiss;
-function sfx(k,c,at=0,p=1,v=1){const S=SFX[k],T=c.currentTime+at,out=(d,g,t)=>{const a=c.createGain();a.gain.setValueAtTime(g*v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);a.connect(c.destination);return a};
+function sfx(k,c,at=0,p=1){const S=SFX[k],v=LV[k]||1,T=c.currentTime+at,out=(d,g,t)=>{const a=c.createGain();a.gain.setValueAtTime(g*v,t);a.gain.exponentialRampToValueAtTime(.001*v,t+d);a.connect(c.destination);return a};
   for(const[f,e,d,g,w=0,o='triangle']of S.t||[]){const q=c.createOscillator(),t=T+w;q.type=o;q.frequency.setValueAtTime(f*p,t);q.frequency.exponentialRampToValueAtTime(e*p,t+d);q.connect(out(d,g,t));q.start(t);q.stop(t+d)}
   for(const[f,Q,d,g,w=0]of S.n||[]){if(!hiss||hiss.sampleRate!==c.sampleRate){hiss=c.createBuffer(1,c.sampleRate/2,c.sampleRate);const h=hiss.getChannelData(0);for(let i=0;i<h.length;i++)h[i]=Math.random()*2-1}
     const q=c.createBufferSource(),b=c.createBiquadFilter(),t=T+w;q.buffer=hiss;b.type='bandpass';b.frequency.value=f*p;b.Q.value=Q;q.connect(b).connect(out(d,g*1.6,t));q.start(t,Math.random()*.2);q.stop(t+d)}}
-/* 녹음된 소리가 있는 모양: [짧은 소리 개수, 하나의 길이(초), 크기, 그 뒤에 붙은 긴 소리의 길이(살 때 한 번)]. sfx/이름.wav에 이어 붙어 있고, 놓을 때마다 하나를 골라 냄.
+/* 녹음된 소리가 있는 모양: [짧은 소리 개수, 하나의 길이(초), 소리마다 맞춘 크기, 그 뒤에 붙은 긴 소리의 길이와 크기(모양이 바뀔 때 한 번)]. sfx/이름.wav에 이어 붙어 있고, 놓을 때마다 하나를 골라 냄.
    아직 못 받았으면 위의 만든 소리를 씀. 녹음 출처: Pixabay, fur는 Kenney Impact Sounds의 카펫 소리(CC0) */
-const REC={key:[5,.15,.8],dice:[4,.1,.8,.9],glass:[4,.24,.7],ice:[4,.2,.8,1.5],wood:[3,.13,.85],jelly:[4,.16,.85],sugar:[4,.24,.65,1.6],fur:[4,.36,.8,1.4]},recBuf={};
+const REC={key:[5,.15,[1.17,1.16,1.25,1.22,1.43]],dice:[4,.1,[1.65,.805,.872,1.11],.9,.639],glass:[4,.24,[.393,.275,.329,.39]],ice:[4,.2,[.487,.416,.728,.615],1.5,.368],wood:[3,.13,[.705,.694,.722]],jelly:[4,.16,[.635,.69,.618,.582]],sugar:[4,.24,[.283,.278,.379,.251],1.6,.283],fur:[4,.36,[1.42,.995,1.42,1.02],1.4,1.01]},recBuf={};
 const recLoad=k=>REC[k]?recBuf[k]??=fetch('sfx/'+k+'.wav').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{ac=ac||new AudioContext();return ac.decodeAudioData(b)}).then(b=>recBuf[k]=b).catch(()=>{delete recBuf[k]}):null;
 let recN=-1;
-function hit(k,c,at,p,v){const b=recBuf[k];if(!(b instanceof AudioBuffer))return sfx(k,c,at,p,v);const[n,d,g]=REC[k];recN=(recN+1+Math.floor(Math.random()*(n-1)))%n;const q=c.createBufferSource(),a=c.createGain();a.gain.value=g;q.buffer=b;q.connect(a).connect(c.destination);q.start(c.currentTime+at,recN*d,d)}
-/* 놓을 때는 한 번, 사거나 바꿀 때는 세 번 울려서 어떤 소리인지 들려줌 */
-function tap(k,show){if(!snd)return;if(!SFX[k]){beep(300);if(show){beep(380,.09,.16);beep(480,.12,.32)}return}
-  try{ac=ac||new AudioContext();const play=()=>{const b=recBuf[k],R=REC[k];if(show&&R?.[3]&&b instanceof AudioBuffer){const q=ac.createBufferSource(),a=ac.createGain();a.gain.value=R[2];q.buffer=b;q.connect(a).connect(ac.destination);q.start(ac.currentTime,R[0]*R[1],R[3])}else if(show)[1,1.12,1.3].forEach((p,i)=>hit(k,ac,i*.21,p,1.15));else hit(k,ac,0,.94+Math.random()*.12)};const w=recLoad(k);if(show&&w?.then)w.then(play);else play()}catch(e){}}
+function hit(k,c,at,p){const b=recBuf[k];if(!(b instanceof AudioBuffer))return sfx(k,c,at,p);const[n,d,g]=REC[k];recN=(recN+1+Math.floor(Math.random()*(n-1)))%n;const q=c.createBufferSource(),a=c.createGain();a.gain.value=g[recN];q.buffer=b;q.connect(a).connect(c.destination);q.start(c.currentTime+at,recN*d,d)}
+/* 놓을 때는 한 번, 모양이 바뀔 때는 세 번 울려서 어떤 소리인지 들려줌 */
+function tap(k,show){if(!snd)return;
+  try{ac=ac||new AudioContext();const play=()=>{const b=recBuf[k],R=REC[k];if(show&&R?.[3]&&b instanceof AudioBuffer){const q=ac.createBufferSource(),a=ac.createGain();a.gain.value=R[4];q.buffer=b;q.connect(a).connect(ac.destination);q.start(ac.currentTime,R[0]*R[1],R[3])}else if(show)[1,1.12,1.3].forEach((p,i)=>hit(k,ac,i*.21,p));else hit(k,ac,0,.94+Math.random()*.12)};const w=recLoad(k);if(show&&w?.then)w.then(play);else play()}catch(e){}}
 const warm=()=>{try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume().catch(()=>{})}catch(e){}};
 function sndUI(){$('sndOn').style.display=snd?'':'none';$('sndOff').style.display=snd?'none':''}
 $('bSnd').onclick=()=>{snd=!snd;store.set('snd',snd);sndUI()};sndUI();
