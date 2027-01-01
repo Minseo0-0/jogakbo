@@ -307,13 +307,11 @@ function rankSync(mine,cb){
     try{const q=await db.collection('scores').orderBy('s','desc').limit(40).get();put(rkTop(q.docs.map(d=>({...d.data(),p:d.id}))),st)}catch(e){if(live)cb([],'off')}})();
 }
 const rkRows=(l,i)=>'<ol>'+l.map((e,n)=>`<li class="${n===i?'me':''}"><b>${n+1}</b><span>${esc(e.name)}${n===i?' (나)':''}</span><b>${fmt(e.score)}</b></li>`).join('')+'</ol>';
-/* 첫 화면 순위: 들어오기만 해도 내 최고 기록(이어하기 전까지)을 보내고, 다른 사람 것과 합쳐 5위까지 보여 줌.
+/* 순위는 한 판이 끝난 창에만 보임. 첫 화면에서는 보이지 않게 내 최고 기록(이어하기 전까지)만 주고받음.
    끝낼 때 연결이 끊겨 못 보낸 점수도 이때 다시 올라감 */
 const myTop=()=>hist.map(h=>rkRead({p:pid,c:cut(h.code),t:h.at})).filter(Boolean).sort((a,b)=>b.score-a.score)[0]||null;
 let hrOn=0;
-function homeRank(){const box=$('hrk');if(rkStop&&hrOn&&Date.now()-hrOn<30000)return;hrOn=Date.now();const m=myTop();
-  rankSync(m?{p:m.p,c:m.c,t:m.t}:null,(l,st)=>{const id=window.JBNet?pid:shared?.id;
-    box.innerHTML='<h3>전체 순위</h3>'+rkRows(l,l.findIndex(e=>e.p===id))+(l.length?'':'<small>'+(st==='wait'?'순위를 불러오는 중이에요…':st==='off'?'지금은 순위를 불러올 수 없어요.':'혼자 하기를 한 판 끝내면 순위에 올라가요.')+'</small>')})}
+function homeRank(){if(rkStop&&hrOn&&Date.now()-hrOn<30000)return;hrOn=Date.now();const m=myTop();rankSync(m?{p:m.p,c:m.c,t:m.t}:null,()=>{})}
 function showRank(r){hrOn=0;
   const box=$('rk');if(!box)return;const rc=r?cut(r.code):'',cont=r&&rc!==r.code,mine=r&&G.mode!=='ghost'?{p:pid,c:rc,t:r.at}:null,sc=cont?decode(rc)?.score||0:r?.score||0;
   rankSync(mine,(l,st)=>{if($('rk')!==box)return;const id=window.JBNet?pid:shared?.id,i=l.findIndex(e=>e.p===id);
