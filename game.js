@@ -251,8 +251,9 @@ const SFX={
   gloss:{t:[[140,390,.11,.26,0,'sine'],[390,190,.13,.18,.1,'sine']]},
   sugar:{n:[[7000,1.5,.018,.24],[6200,1.5,.016,.2,.028],[7600,1.5,.016,.2,.052],[5800,1.5,.018,.18,.08],[6900,1.5,.02,.14,.105]],t:[[520,430,.045,.1]]},
   crys:{t:[[1568,1568,.4,.08,0,'sine'],[2093,2093,.42,.07,.05,'sine'],[3136,3136,.45,.05,.1,'sine'],[4186,4186,.5,.035,.15,'sine']]}};
-/* 소리 크기 맞춤: 귀에 들리는 크기를 재서(0.125초 평균, 높은음·낮은음 보정) 모든 모양이 같게 들리도록 구한 배율. 소리를 바꾸면 다시 재야 함 */
-const LV={bevel:3.65,flat:2.68,jelly:1.67,brick:2.26,ice:1.35,gem:.921,food:1.77,cakes:1.72,face:1.94,fur:1.46,wood:1.3,ball:1.36,pixel:2.63,choco:2.18,zoo:1.63,key:1.97,yang:1.67,dice:2.2,glass:.894,bub:2.03,gloss:1.33,sugar:2.02,crys:.895};
+/* 소리 크기 맞춤: 귀에 들리는 크기를 재서(0.125초 평균, 높은음·낮은음 보정) 모든 모양이 같게 들리도록 구한 배율. 소리를 바꾸면 다시 재야 함.
+   gem, food, cakes는 잰 크기가 같아도 길게 이어져 더 크게 들려서, 들어 보고 5데시벨 낮춤 */
+const LV={bevel:3.65,flat:2.68,jelly:1.67,brick:2.26,ice:1.35,gem:.516,food:.991,cakes:.963,face:1.94,fur:1.46,wood:1.3,ball:1.36,pixel:2.63,choco:2.18,zoo:1.63,key:1.97,yang:1.67,dice:2.2,glass:.894,bub:2.03,gloss:1.33,sugar:2.02,crys:.895};
 let hiss;
 function sfx(k,c,at=0,p=1){const S=SFX[k],v=LV[k]||1,T=c.currentTime+at,out=(d,g,t)=>{const a=c.createGain();a.gain.setValueAtTime(g*v,t);a.gain.exponentialRampToValueAtTime(.001*v,t+d);a.connect(c.destination);return a};
   for(const[f,e,d,g,w=0,o='triangle']of S.t||[]){const q=c.createOscillator(),t=T+w;q.type=o;q.frequency.setValueAtTime(f*p,t);q.frequency.exponentialRampToValueAtTime(e*p,t+d);q.connect(out(d,g,t));q.start(t);q.stop(t+d)}
