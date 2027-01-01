@@ -42,7 +42,7 @@ button:disabled{opacity:.45}
 #bRw{position:relative;min-height:44px;margin:0;padding:6px 16px 6px 10px;border-radius:99px;box-shadow:0 4px 0 #1f2d4c1f;display:flex;align-items:center;gap:7px}
 #bRw.dot::after{content:"";position:absolute;right:0;top:-2px;width:15px;height:15px;border-radius:50%;background:var(--acc);border:3px solid #fff}
 .coin{display:inline-block;flex:none;width:1.45em;height:1.45em;border-radius:50%;background:radial-gradient(circle,#f6d99a 0 38%,#b8742a 39% 47%,#e3a546 48% 62%,#a8641f 63%);vertical-align:-.35em}
-#art{position:relative;flex:1;min-height:210px;margin:0 -16px;overflow:hidden}
+#art{position:relative;flex:1;min-height:110px;margin:0 -16px;overflow:hidden}
 #art canvas{position:absolute}
 .stack{display:grid;gap:10px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -54,6 +54,7 @@ input,textarea{width:100%;min-height:50px;padding:10px 16px;border-radius:16px;b
 <main class="screen" id="home" aria-label="조각보 블록 퍼즐">
   <div class="hd"><p id="best"></p><button id="bRw" aria-label="리워드"><i class="coin"></i><span id="hCoin">0</span></button></div>
   <div id="art" aria-hidden="true"></div>
+  <div id="hrk" class="rk" aria-live="polite"></div>
   <div class="stack">
     <button class="main" id="bResume" hidden>이어하기</button>
     <div class="two"><button class="main" id="bAdv">모험</button><button id="bSolo">혼자 하기</button></div>
@@ -144,9 +145,9 @@ input,textarea{width:100%;min-height:50px;padding:10px 16px;border-radius:16px;b
 .big{font-size:60px;letter-spacing:8px;text-align:center;background:var(--frame);color:var(--ft);border-radius:22px;padding:18px 0 16px 8px;margin:10px 0 16px}
 .vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 16px}.vs>div{background:var(--sand);border-radius:20px;padding:12px 16px;overflow-wrap:anywhere;font-weight:700}.vs .win{background:var(--acc);color:var(--act)}.vs .num{font-size:36px}
 .rec{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:12px 0;border-bottom:2px solid var(--line)}.rec .num{font-size:25px}.rec small{font-size:13px;display:block}.rec button{padding:8px 13px}
-#rk{margin:0 0 16px}#rk h3{font-size:18px;font-weight:800;margin:0 0 8px}#rk ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-#rk li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 14px;border-radius:13px;background:var(--sand);font-weight:700}#rk li b{font-weight:900}#rk li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rk li.me{background:var(--cob);color:var(--cot)}
-#rk small{display:block;font-size:13px;margin-top:7px}
+#rk,.rk{margin:0 0 16px}#rk h3,.rk h3{font-size:18px;font-weight:800;margin:0 0 8px}#rk ol,.rk ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+#rk li,.rk li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 14px;border-radius:13px;background:var(--sand);font-weight:700}#rk li b,.rk li b{font-weight:900}#rk li span,.rk li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rk li.me,.rk li.me{background:var(--cob);color:var(--cot)}
+#hrk{margin-bottom:14px}#hrk h3{font-size:16px;margin-bottom:6px}#hrk ol{gap:3px}#hrk li{padding:3px 14px;font-size:15px;border-radius:10px}#hrk small{margin:0}#rk small,.rk small{display:block;font-size:13px;margin-top:7px}
 #card h3{font-size:18px;font-weight:800;margin:20px 0 8px}
 /* 카테고리 탭은 내려도 위에 붙어 있다 */
 .rwtop{position:sticky;top:-26px;z-index:2;background:var(--cream);margin:-26px -18px 0;padding:18px 18px 10px}.rwtop .bal{margin-bottom:12px}#card .rwtop h2{margin:0 auto 0 0;font-size:26px;white-space:nowrap}.rwtop .bal .num{font-size:22px;white-space:nowrap}#card .xb{width:46px;height:46px;min-height:46px;padding:0;margin-left:6px;display:grid;place-items:center;flex:none}#card .xtop{float:right;position:sticky;top:-10px;z-index:2;margin:-8px 0 8px 12px}#card .xtop+h2{position:sticky;top:-26px;z-index:1;background:var(--cream);margin:-26px -18px 0;padding:22px 76px 6px 18px}#card .tabs [aria-selected=true]{background:var(--plum);color:var(--cream);box-shadow:none}

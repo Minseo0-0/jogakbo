@@ -199,7 +199,7 @@ const saveRw=()=>{writeRw();pushHist()};
 /* 다른 탭에서 쓰거나 번 코인을 먼저 합친 뒤에만 코인을 바꿈 (두 탭으로 코인 되돌리기 방지) */
 const sync=()=>{const t=rw.theme,k=rw.skin;rw=mergeRw(readRw(),rw);rw.theme=t;rw.skin=k};
 addEventListener('storage',e=>{if(e.key==='jogakbo.wallet'){sync();if(!$('home').hidden)home()}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();syncTime()}});syncTime();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();syncTime();if(!$('home').hidden)homeRank()}});syncTime();
 function applyTheme(){const t=THEMES[rw.theme],e=document.documentElement.style;['--top','--bot','--plum','--cell','--lip'].forEach((k,i)=>e.setProperty(k,t[i+2]));const m=t[7];/* 테두리 색과 글자 색이 다른 조합 */for(const k of['ft','cream','sand','paper','sdl','lock','inp','line','ph','glass','path','veil'])m?.v?.[k]?e.setProperty('--'+k,m.v[k]):e.removeProperty('--'+k);if(m?.v){e.setProperty('--plum',m.v.plum);e.setProperty('--frame',t[4])}else e.removeProperty('--frame');for(const k of['acc','accl','act','cob','cobl','cot'])m?e.setProperty('--'+k,m[k]):e.removeProperty('--'+k);for(const[k,v]of[['--btl',t[6]],['--acs',m?.act]])m?e.setProperty(k,v):e.removeProperty(k);document.querySelector('meta[name=theme-color]')?.setAttribute('content',t[2])}
 applyTheme();
 /* 보물상자: 줄 BOX개를 지울 때마다 코인 CHEST개. 코인은 판이 끝날 때 한꺼번에 들어옴 */
@@ -306,11 +306,19 @@ function rankSync(mine,cb){
     if(mine&&id){me={p:id,c:mine.c,t:mine.t};try{const d=db.doc('scores/'+id),q=await d.get(),old=q.exists?rkRead({...q.data(),p:id}):null,now=rkRead(me);if(now&&(!old||now.score>old.score))await d.set({c:me.c,t:me.t,s:now.score})}catch(e){st='ro'}}else if(mine)st='ro';
     try{const q=await db.collection('scores').orderBy('s','desc').limit(40).get();put(rkTop(q.docs.map(d=>({...d.data(),p:d.id}))),st)}catch(e){if(live)cb([],'off')}})();
 }
-function showRank(r){
+const rkRows=(l,i)=>'<ol>'+l.map((e,n)=>`<li class="${n===i?'me':''}"><b>${n+1}</b><span>${esc(e.name)}${n===i?' (나)':''}</span><b>${fmt(e.score)}</b></li>`).join('')+'</ol>';
+/* 첫 화면 순위: 들어오기만 해도 내 최고 기록(이어하기 전까지)을 보내고, 다른 사람 것과 합쳐 5위까지 보여 줌.
+   끝낼 때 연결이 끊겨 못 보낸 점수도 이때 다시 올라감 */
+const myTop=()=>hist.map(h=>rkRead({p:pid,c:cut(h.code),t:h.at})).filter(Boolean).sort((a,b)=>b.score-a.score)[0]||null;
+let hrOn=0;
+function homeRank(){const box=$('hrk');if(rkStop&&hrOn&&Date.now()-hrOn<30000)return;hrOn=Date.now();const m=myTop();
+  rankSync(m?{p:m.p,c:m.c,t:m.t}:null,(l,st)=>{const id=window.JBNet?pid:shared?.id;
+    box.innerHTML='<h3>전체 순위</h3>'+rkRows(l,l.findIndex(e=>e.p===id))+(l.length?'':'<small>'+(st==='wait'?'순위를 불러오는 중이에요…':st==='off'?'지금은 순위를 불러올 수 없어요.':'혼자 하기를 한 판 끝내면 순위에 올라가요.')+'</small>')})}
+function showRank(r){hrOn=0;
   const box=$('rk');if(!box)return;const rc=r?cut(r.code):'',cont=r&&rc!==r.code,mine=r&&G.mode!=='ghost'?{p:pid,c:rc,t:r.at}:null,sc=cont?decode(rc)?.score||0:r?.score||0;
   rankSync(mine,(l,st)=>{if($('rk')!==box)return;const id=window.JBNet?pid:shared?.id,i=l.findIndex(e=>e.p===id);
     const note=st==='wait'?'순위를 불러오는 중이에요…':st==='off'?(l.length?'지금 연결할 수 없어서 마지막으로 본 순위예요.':'지금은 순위를 불러올 수 없어요.'):st==='ro'?'공개 링크로 들어오면 내 점수는 순위에 저장되지 않아요.':!l.length?'아직 순위가 없어요. 첫 번째 주인공이 되어 보세요.':G?.mode==='ghost'?'기록 대결 점수는 순위에 들어가지 않아요.':cont?'순위에는 이어하기 전 점수 '+fmt(sc)+'점이 쓰여요.':i<0&&l.length===5&&mine?'5위까지 '+fmt(Math.max(1,l[4].score-sc+1))+'점 남았어요.':'닉네임과 최고 점수가 모두에게 보여요.';
-    box.innerHTML='<h3>전체 순위</h3><ol>'+l.map((e,n)=>`<li class="${n===i?'me':''}"><b>${n+1}</b><span>${esc(e.name)}${n===i?' (나)':''}</span><b>${fmt(e.score)}</b></li>`).join('')+'</ol><small>'+note+'</small>'})}
+    box.innerHTML='<h3>전체 순위</h3>'+rkRows(l,i)+'<small>'+note+'</small>'})}
 
 /* ───────── 그리기 ───────── */
 $('board').innerHTML='<i></i>'.repeat(64)+'<div id="pop" class="num"></div>';
@@ -727,7 +735,7 @@ function hero(){const A=$('art'),W=A.clientWidth,H=A.clientHeight;if(!W||A.datas
 new ResizeObserver(hero).observe($('art'));
 
 /* ───────── 메뉴 ───────── */
-function home(){const b=best(),c=store.get('cur',null);$('best').textContent=b?'최고 기록 '+fmt(b)+'점':'';$('hCoin').textContent=fmt(coins());$('bRw').classList.toggle('dot',giftReady()||misReady());$('bResume').hidden=!c;$('bAdv').textContent=prog()?'모험 '+Math.min(prog()+1,LAST)+'단계':'모험'}
+function home(){const b=best(),c=store.get('cur',null);$('best').textContent=b?'최고 기록 '+fmt(b)+'점':'';$('hCoin').textContent=fmt(coins());$('bRw').classList.toggle('dot',giftReady()||misReady());$('bResume').hidden=!c;$('bAdv').textContent=prog()?'모험 '+Math.min(prog()+1,LAST)+'단계':'모험';homeRank()}
 $('bSolo').onclick=()=>begin('solo',newSeed());
 $('bResume').onclick=()=>{if(!resume(store.get('cur',null)))home()};
 $('bBack').onclick=()=>{
